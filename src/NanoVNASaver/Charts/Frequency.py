@@ -37,6 +37,24 @@ from .Chart import Chart, ChartPosition
 logger = logging.getLogger(__name__)
 
 
+def logarithmic_frequency_ticks(
+    fstart: int, fstop: int
+) -> list[tuple[int, bool]]:
+    if fstart <= 0 or fstop <= fstart:
+        return []
+
+    ticks = []
+    first_decade = math.floor(math.log10(fstart))
+    last_decade = math.ceil(math.log10(fstop))
+    for exponent in range(first_decade, last_decade + 1):
+        decade = 10**exponent
+        for factor in range(1, 10):
+            frequency = factor * decade
+            if fstart < frequency < fstop:
+                ticks.append((frequency, factor == 1))
+    return ticks
+
+
 class FrequencyChart(Chart):
     def __init__(self, name) -> None:
         super().__init__(name)
@@ -633,15 +651,50 @@ class FrequencyChart(Chart):
             my_format_frequency(self.fstart),
         )
 
+        if self.logarithmicX:
+            log_span = math.log(self.fstop) - math.log(self.fstart)
+            for freq, is_major in logarithmic_frequency_ticks(
+                self.fstart, self.fstop
+            ):
+                x = self.leftMargin + round(
+                    self.dim.width
+                    * (math.log(freq) - math.log(self.fstart))
+                    / log_span
+                )
+                pen = QtGui.QPen(Chart.color.foreground)
+                if not is_major:
+                    pen.setStyle(Qt.PenStyle.DotLine)
+                qp.setPen(pen)
+                qp.drawLine(
+                    x, self.topMargin, x, self.topMargin + self.dim.height + 5
+                )
+                if is_major:
+                    qp.setPen(Chart.color.text)
+                    qp.drawText(
+                        x - 20,
+                        self.topMargin + self.dim.height + 15,
+                        my_format_frequency(freq),
+                    )
+
+            end_x = self.leftMargin + self.dim.width
+            qp.setPen(QtGui.QPen(Chart.color.foreground))
+            qp.drawLine(
+                end_x,
+                self.topMargin,
+                end_x,
+                self.topMargin + self.dim.height + 5,
+            )
+            qp.setPen(Chart.color.text)
+            qp.drawText(
+                end_x - 20,
+                self.topMargin + self.dim.height + 15,
+                my_format_frequency(self.fstop),
+            )
+            return
+
         for i in range(ticks):
             x = self.leftMargin + round((i + 1) * self.dim.width / ticks)
-            if self.logarithmicX:
-                fspan = math.log(self.fstop) - math.log(self.fstart)
-                freq = round(
-                    math.exp(((i + 1) * fspan / ticks) + math.log(self.fstart))
-                )
-            else:
-                freq = round(fspan / ticks * (i + 1) + self.fstart)
+            freq = round(fspan / ticks * (i + 1) + self.fstart)
             qp.setPen(QtGui.QPen(Chart.color.foreground))
             qp.drawLine(
                 x, self.topMargin, x, self.topMargin + self.dim.height + 5
