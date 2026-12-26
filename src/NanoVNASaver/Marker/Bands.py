@@ -69,6 +69,20 @@ class BandStats:
     channels: list[ChannelReading] = field(default_factory=list)
 
 
+DJI_O4_51G_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch36", 5_180_000_000),
+    ("Ch40", 5_200_000_000),
+    ("Ch44", 5_220_000_000),
+    ("Ch48", 5_240_000_000),
+)
+
+DJI_O4_58G_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch1", 5_768_500_000),
+    ("Ch2", 5_789_500_000),
+    ("40/60", 5_794_500_000),
+    ("Ch3", 5_814_500_000),
+)
+
 RACEBAND_CHANNELS: tuple[tuple[str, int], ...] = (
     ("R1", 5_658_000_000),
     ("R2", 5_695_000_000),
@@ -91,6 +105,33 @@ FATSHARK_CHANNELS: tuple[tuple[str, int], ...] = (
     ("F8", 5_880_000_000),
 )
 
+WIFI_UNII1_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch36", 5_180_000_000),
+    ("Ch40", 5_200_000_000),
+    ("Ch44", 5_220_000_000),
+    ("Ch48", 5_240_000_000),
+)
+
+WIFI_UNII2_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch52", 5_260_000_000),
+    ("Ch64", 5_320_000_000),
+    ("Ch100", 5_500_000_000),
+    ("Ch140", 5_700_000_000),
+)
+
+WIFI_UNII3_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch149", 5_745_000_000),
+    ("Ch157", 5_785_000_000),
+    ("Ch165", 5_825_000_000),
+)
+
+WIFI_24G_CHANNELS: tuple[tuple[str, int], ...] = (
+    ("Ch1", 2_412_000_000),
+    ("Ch6", 2_437_000_000),
+    ("Ch11", 2_462_000_000),
+    ("Ch13", 2_472_000_000),
+)
+
 DEFAULT_BAND_COLORS: tuple[str, ...] = (
     "#38bdf8",  # cyan/sky
     "#f59e0b",  # amber
@@ -101,17 +142,26 @@ DEFAULT_BAND_COLORS: tuple[str, ...] = (
 )
 
 
+def _channels(
+    specs: tuple[tuple[str, int], ...], color: str
+) -> list[ChannelMarker]:
+    return [
+        ChannelMarker(label=lbl, freq_hz=f, color=color, enabled=True)
+        for lbl, f in specs
+    ]
+
+
 def make_builtin_profiles() -> dict[str, list[MarkerBand]]:
     return {
         "Off": [],
         "DJI O4 (5.1 + 5.8 GHz)": [
             MarkerBand(
                 name="DJI O4 5.1G",
-                start_hz=5_150_000_000,
+                start_hz=5_170_000_000,
                 stop_hz=5_250_000_000,
                 color="#38bdf8",
                 enabled=True,
-                channels=[],
+                channels=_channels(DJI_O4_51G_CHANNELS, "#38bdf8"),
             ),
             MarkerBand(
                 name="DJI O4 5.8G",
@@ -119,7 +169,7 @@ def make_builtin_profiles() -> dict[str, list[MarkerBand]]:
                 stop_hz=5_850_000_000,
                 color="#f59e0b",
                 enabled=True,
-                channels=[],
+                channels=_channels(DJI_O4_58G_CHANNELS, "#f59e0b"),
             ),
         ],
         "FPV 5.8G Raceband (R1–R8)": [
@@ -129,20 +179,62 @@ def make_builtin_profiles() -> dict[str, list[MarkerBand]]:
                 stop_hz=5_945_000_000,
                 color="#22c55e",
                 enabled=True,
-                channels=[
-                    ChannelMarker(label=lbl, freq_hz=f, color="#22c55e", enabled=True)
-                    for lbl, f in RACEBAND_CHANNELS
-                ],
+                channels=_channels(RACEBAND_CHANNELS, "#22c55e"),
+            ),
+        ],
+        "FPV 5.8G FatShark (F1–F8)": [
+            MarkerBand(
+                name="FPV FatShark",
+                start_hz=5_730_000_000,
+                stop_hz=5_890_000_000,
+                color="#a78bfa",
+                enabled=True,
+                channels=_channels(FATSHARK_CHANNELS, "#a78bfa"),
             ),
         ],
         "Wi-Fi 5 GHz (U-NII 1/2/3)": [
-            MarkerBand("U-NII-1", 5_150_000_000, 5_250_000_000, "#38bdf8", True),
-            MarkerBand("U-NII-2", 5_250_000_000, 5_725_000_000, "#a78bfa", True),
-            MarkerBand("U-NII-3", 5_725_000_000, 5_850_000_000, "#f59e0b", True),
+            MarkerBand(
+                "U-NII-1",
+                5_150_000_000,
+                5_250_000_000,
+                "#38bdf8",
+                True,
+                _channels(WIFI_UNII1_CHANNELS, "#38bdf8"),
+            ),
+            MarkerBand(
+                "U-NII-2",
+                5_250_000_000,
+                5_725_000_000,
+                "#a78bfa",
+                True,
+                _channels(WIFI_UNII2_CHANNELS, "#a78bfa"),
+            ),
+            MarkerBand(
+                "U-NII-3",
+                5_725_000_000,
+                5_850_000_000,
+                "#f59e0b",
+                True,
+                _channels(WIFI_UNII3_CHANNELS, "#f59e0b"),
+            ),
         ],
         "Dual-Band 2.4 + 5.8 GHz": [
-            MarkerBand("2.4 GHz ISM", 2_400_000_000, 2_484_000_000, "#38bdf8", True),
-            MarkerBand("5.8 GHz ISM", 5_725_000_000, 5_850_000_000, "#f59e0b", True),
+            MarkerBand(
+                "2.4 GHz ISM",
+                2_400_000_000,
+                2_484_000_000,
+                "#38bdf8",
+                True,
+                _channels(WIFI_24G_CHANNELS, "#38bdf8"),
+            ),
+            MarkerBand(
+                "5.8 GHz ISM",
+                5_725_000_000,
+                5_850_000_000,
+                "#f59e0b",
+                True,
+                _channels(WIFI_UNII3_CHANNELS, "#f59e0b"),
+            ),
         ],
     }
 
@@ -271,7 +363,8 @@ class MarkerBandManager(QtCore.QObject):
 
     changed = Signal()
 
-    SETTINGS_KEY = "MarkerBandConfigV1"
+    SETTINGS_KEY = "MarkerBandConfigV2"
+    LEGACY_SETTINGS_KEY = "MarkerBandConfigV1"
 
     def __init__(self, settings: Any = None):
         super().__init__()
@@ -399,9 +492,13 @@ class MarkerBandManager(QtCore.QObject):
     def _load(self) -> None:
         builtins = make_builtin_profiles()
         raw = None
+        migrated = False
         if self._settings is not None:
             try:
                 raw = self._settings.value(self.SETTINGS_KEY, "")
+                if not raw:
+                    raw = self._settings.value(self.LEGACY_SETTINGS_KEY, "")
+                    migrated = bool(raw)
             except Exception:
                 raw = None
         if raw:
@@ -414,13 +511,24 @@ class MarkerBandManager(QtCore.QObject):
                 self.show_channel_lines = bool(
                     data.get("show_channel_lines", True)
                 )
-                self.bands = [
-                    self._band_from_dict(b) for b in data.get("bands", [])
-                ]
                 self.custom_profiles = {
                     k: [self._band_from_dict(b) for b in v]
                     for k, v in data.get("custom_profiles", {}).items()
                 }
+                if (
+                    migrated
+                    and self.active_profile in builtins
+                    and self.active_profile not in self.custom_profiles
+                ):
+                    # Refresh built-in profile so newly added per-band channels appear immediately
+                    self.bands = copy.deepcopy(builtins[self.active_profile])
+                    self.save()
+                else:
+                    self.bands = [
+                        self._band_from_dict(b) for b in data.get("bands", [])
+                    ]
+                    if migrated:
+                        self.save()
                 return
             except Exception as exc:
                 logger.warning("Failed to load marker bands, using defaults: %s", exc)

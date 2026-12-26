@@ -15,8 +15,6 @@ from PySide6.QtCore import Qt
 from ..Formatting import format_frequency_short, format_frequency_sweep
 from ..Marker.Bands import (
     DEFAULT_BAND_COLORS,
-    FATSHARK_CHANNELS,
-    RACEBAND_CHANNELS,
     BandStats,
     ChannelMarker,
     MarkerBand,
@@ -87,8 +85,10 @@ class BandStatsWidget(QtWidgets.QGroupBox):
     def refresh(self) -> None:
         while self._cards_layout.count():
             item = self._cards_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
 
         mgr = self.app.marker_bands
         enabled_bands = [b for b in mgr.bands if b.enabled]
@@ -104,6 +104,9 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             self._cards_layout.addWidget(self._build_band_card(st))
 
         self.updateGeometry()
+        parent = self.parentWidget()
+        if parent is not None:
+            parent.updateGeometry()
 
     def _build_band_card(self, st: BandStats) -> QtWidgets.QFrame:
         card = QtWidgets.QFrame()
@@ -165,12 +168,18 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             for r, ch in enumerate(st.channels):
                 btn = QtWidgets.QPushButton(ch.label)
                 btn.setFixedHeight(18)
-                btn.setFixedWidth(34)
+                btn.setFixedWidth(44)
                 btn.setToolTip(f"Snap Marker 1 to {ch.label} ({format_frequency_short(ch.target_freq_hz)})")
                 btn.clicked.connect(partial(self._jump_marker1, ch.target_freq_hz))
                 grid.addWidget(btn, r, 0)
 
-                f_lbl = QtWidgets.QLabel(f"{ch.target_freq_hz / 1e6:.0f} MHz")
+                mhz = ch.target_freq_hz / 1e6
+                f_txt = (
+                    f"{mhz:.0f} MHz"
+                    if ch.target_freq_hz % 1_000_000 == 0
+                    else f"{mhz:.1f} MHz"
+                )
+                f_lbl = QtWidgets.QLabel(f_txt)
                 f_lbl.setStyleSheet("border: none; opacity: 0.8;")
                 grid.addWidget(f_lbl, r, 1)
 
@@ -222,14 +231,14 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         prof_v = QtWidgets.QVBoxLayout(prof_box)
         prof_v.setSpacing(6)
 
-        self._profile_row = QtWidgets.QHBoxLayout()
-        self._profile_row.setSpacing(6)
-        prof_v.addLayout(self._profile_row)
+        self._profile_grid = QtWidgets.QGridLayout()
+        self._profile_grid.setSpacing(6)
+        prof_v.addLayout(self._profile_grid)
 
         opts_row = QtWidgets.QHBoxLayout()
         opts_row.setSpacing(12)
         self._chk_show_bands = QtWidgets.QCheckBox("Draw bands on charts")
-        self._chk_show_channels = QtWidgets.QCheckBox("Draw channel markers (e.g. R1–R8)")
+        self._chk_show_channels = QtWidgets.QCheckBox("Draw band channel markers")
         opts_row.addWidget(self._chk_show_bands)
         opts_row.addWidget(self._chk_show_channels)
         opts_row.addStretch(1)
@@ -300,12 +309,6 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         ch_hdr = QtWidgets.QHBoxLayout()
         ch_hdr.addWidget(QtWidgets.QLabel("<b>Channel markers in this band</b>"))
         ch_hdr.addStretch(1)
-        btn_rb = QtWidgets.QPushButton("Load Raceband R1–R8")
-        btn_rb.clicked.connect(partial(self._load_channel_set, RACEBAND_CHANNELS))
-        btn_fs = QtWidgets.QPushButton("FatShark F1–F8")
-        btn_fs.clicked.connect(partial(self._load_channel_set, FATSHARK_CHANNELS))
-        ch_hdr.addWidget(btn_rb)
-        ch_hdr.addWidget(btn_fs)
         ed_v.addLayout(ch_hdr)
 
         self._ch_table = QtWidgets.QTableWidget(0, 3)
@@ -368,18 +371,20 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             setup_win.marker_window.raise_()
 
     def _rebuild_profile_buttons(self) -> None:
-        while self._profile_row.count():
-            item = self._profile_row.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-        for name in self.app.marker_bands.profile_names():
+        while self._profile_grid.count():
+            item = self._profile_grid.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
+        cols = 4
+        for idx, name in enumerate(self.app.marker_bands.profile_names()):
             btn = QtWidgets.QPushButton(name)
             btn.setCheckable(True)
             btn.setChecked(name == self._draft_profile)
             btn.setFixedHeight(26)
             btn.clicked.connect(partial(self._pick_profile, name))
-            self._profile_row.addWidget(btn)
-        self._profile_row.addStretch(1)
+            self._profile_grid.addWidget(btn, idx // cols, idx % cols)
 
     def _pick_profile(self, name: str) -> None:
         self.app.marker_bands.load_profile(name)
@@ -550,18 +555,6 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             except ValueError:
                 pass
         self._draft_profile = "Custom"
-
-    def _load_channel_set(self, ch_set: tuple[tuple[str, int], ...]) -> None:
-        if not (0 <= self._selected_idx < len(self._draft_bands)):
-            return
-        b = self._draft_bands[self._selected_idx]
-        b.channels = [
-            ChannelMarker(label=lbl, freq_hz=f, color=b.color, enabled=True)
-            for lbl, f in ch_set
-        ]
-        self._draft_profile = "Custom"
-        self._refresh_channel_table(b)
-        self._on_editor_changed()
 
     def _add_channel(self) -> None:
         if not (0 <= self._selected_idx < len(self._draft_bands)):

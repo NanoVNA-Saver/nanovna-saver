@@ -761,8 +761,12 @@ class FrequencyChart(Chart):
                 cx = max(int(x0) + 3, min(cx, int(x1) - label_w - 3))
                 qp.drawText(cx, int(y_top) + 12, band.name)
 
-        # Channel markers (e.g. FPV Raceband R1-R8)
-        for band, ch in mgr.active_channels():
+        # Channel markers (band-specific channels, staggered vertically if crowded)
+        label_rows_right: list[float] = []
+        active_channels = sorted(
+            mgr.active_channels(), key=lambda pair: pair[1].freq_hz
+        )
+        for band, ch in active_channels:
             if not (self.fstart <= ch.freq_hz <= self.fstop):
                 continue
             x = self.getXPosition(Datapoint(ch.freq_hz, 0, 0))
@@ -776,8 +780,17 @@ class FrequencyChart(Chart):
             qp.drawLine(int(x), int(y_top), int(x), int(y_bot))
 
             lbl_w = qp.fontMetrics().horizontalAdvance(ch.label)
-            qp.setPen(c)
-            qp.drawText(int(x - lbl_w / 2), int(y_top) + 26, ch.label)
+            lx = max(int(x_min) + 2, min(int(x - lbl_w / 2), int(x_max) - lbl_w - 2))
+            row = 0
+            while row < len(label_rows_right) and lx < label_rows_right[row] + 4:
+                row += 1
+            if row < 4:
+                if row == len(label_rows_right):
+                    label_rows_right.append(lx + lbl_w)
+                else:
+                    label_rows_right[row] = lx + lbl_w
+                qp.setPen(c)
+                qp.drawText(lx, int(y_top) + 25 + row * 12, ch.label)
 
             if data and y_function is not None:
                 nearest = min(data, key=lambda d: abs(d.freq - ch.freq_hz))
