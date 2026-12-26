@@ -153,7 +153,8 @@ def format_y_axis(val: ValueType, unit: str = "") -> str:
 
 def parse_frequency(freq: str) -> int:
     try:
-        return int(SITools.Value(freq, "Hz", FMT_PARSE))
+        cleaned = freq.strip().replace(",", ".")
+        return int(SITools.Value(cleaned, "Hz", FMT_PARSE))
     except (ValueError, IndexError):
         return -1
 
@@ -162,7 +163,7 @@ def parse_value(
     val: str, unit: str = "", fmt: SITools.Format = FMT_PARSE_VALUE
 ) -> float:
     try:
-        val.replace(",", ".")
-        return float(SITools.Value(val, unit, fmt))
+        cleaned = val.strip().replace(",", ".")
+        return float(SITools.Value(cleaned, unit, fmt))
     except (ValueError, IndexError):
         return 0.0
