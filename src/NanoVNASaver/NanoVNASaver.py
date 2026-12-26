@@ -58,6 +58,7 @@ from .Defaults import APP_SETTINGS, AppSettings, get_app_config
 from .Formatting import format_frequency, format_gain, format_vswr
 from .Hardware.Hardware import Interface
 from .Hardware.VNA import VNA
+from .Marker.Bands import MarkerBandManager
 from .Marker.Delta import DeltaMarker
 from .Marker.Widget import Marker
 from .RFTools import corr_att_data
@@ -75,6 +76,7 @@ from .Windows import (
     SweepSettingsWindow,
     TDRWindow,
 )
+from .Windows.MarkerBands import BandStatsWidget, MarkerBandsWindow
 from .Windows.ui import get_window_icon
 
 logger = logging.getLogger(__name__)
@@ -118,6 +120,7 @@ class NanoVNASaver(QWidget):
         self.vna: VNA = VNA(self.interface)
 
         self.calibration: Calibration = Calibration()
+        self.marker_bands: MarkerBandManager = MarkerBandManager(self.settings)
         self.sweep_control = SweepControl(self)
         self.marker_control = MarkerControl(self)
         self.serial_control = SerialControl(self)
@@ -266,6 +269,7 @@ class NanoVNASaver(QWidget):
             "calibration": CalibrationWindow(self),
             "device_settings": DeviceSettingsWindow(self),
             "file": FilesWindow(self),
+            "marker_bands": MarkerBandsWindow(self),
             "sweep_settings": SweepSettingsWindow(self),
             "setup": DisplaySettingsWindow(self),
             "tdr": TDRWindow(self),
@@ -286,6 +290,9 @@ class NanoVNASaver(QWidget):
         for c in self.subscribing_charts:
             c.setMarkers(self.markers)
             c.setBands(self.bands)
+            c.setMarkerBands(self.marker_bands)
+
+        self.marker_bands.changed.connect(self._on_marker_bands_changed)
 
         self.marker_data_layout = QtWidgets.QVBoxLayout()
         self.marker_data_layout.setContentsMargins(0, 0, 0, 0)
@@ -307,6 +314,9 @@ class NanoVNASaver(QWidget):
         self.delta_marker_layout = self.delta_marker.get_data_layout()
         self.delta_marker_layout.hide()
         self.marker_column.addWidget(self.delta_marker_layout)
+
+        self.band_stats_widget = BandStatsWidget(self)
+        self.marker_column.addWidget(self.band_stats_widget)
 
         ###############################################################
         #  Statistics/analysis
@@ -531,6 +541,10 @@ class NanoVNASaver(QWidget):
                 with contextlib.suppress(IndexError):
                     self.delta_marker.updateLabels()
 
+    def _on_marker_bands_changed(self):
+        for c in self.subscribing_charts:
+            c.update()
+
     def dataUpdated(self):
         with self.dataLock:
             s11 = self.data.s11[:]
@@ -551,6 +565,7 @@ class NanoVNASaver(QWidget):
 
         self.sweep_control.progress_bar.setValue(int(self.worker.percentage))
         self.windows["tdr"].updateTDR()
+        self.band_stats_widget.update_stats(s11)
 
         if s11:
             min_vswr = min(s11, key=lambda data: data.vswr)

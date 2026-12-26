@@ -86,6 +86,41 @@ class MarkerControl(Control):
         hbox.addWidget(lock_radiobutton)
         self.layout.addRow(hbox)
 
+        # Quick marker-band profile selector + configuration button
+        self.band_profile_combo = QtWidgets.QComboBox()
+        self.band_profile_combo.setFixedHeight(22)
+        self.band_profile_combo.currentTextChanged.connect(
+            self._on_band_profile_changed
+        )
+        self.layout.addRow("Bands", self.band_profile_combo)
+
+        btn_marker_bands = QtWidgets.QPushButton("Marker bands && config ...")
+        btn_marker_bands.setFixedHeight(22)
+        btn_marker_bands.clicked.connect(
+            lambda: self.app.display_window("marker_bands")
+        )
+        self.layout.addRow(btn_marker_bands)
+
+        self.app.marker_bands.changed.connect(self.sync_band_profiles)
+        self.sync_band_profiles()
+
+    def sync_band_profiles(self):
+        mgr = self.app.marker_bands
+        self.band_profile_combo.blockSignals(True)
+        self.band_profile_combo.clear()
+        names = mgr.profile_names()
+        if mgr.active_profile not in names:
+            names.append(mgr.active_profile)
+        self.band_profile_combo.addItems(names)
+        idx = self.band_profile_combo.findText(mgr.active_profile)
+        if idx >= 0:
+            self.band_profile_combo.setCurrentIndex(idx)
+        self.band_profile_combo.blockSignals(False)
+
+    def _on_band_profile_changed(self, name: str):
+        if name and name != self.app.marker_bands.active_profile:
+            self.app.marker_bands.load_profile(name)
+
     def toggle_frame(self):
         def settings(hidden: bool):
             app_config = get_app_config()

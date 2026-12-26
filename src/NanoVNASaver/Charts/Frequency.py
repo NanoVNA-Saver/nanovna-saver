@@ -20,7 +20,7 @@ import logging
 import math
 
 import numpy as np
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt
 
 from ..Formatting import (
@@ -714,11 +714,87 @@ class FrequencyChart(Chart):
                     qp.drawLine(prevx, prevy, new_x, new_y)
                 qp.setPen(pen)
 
+    def drawMarkerBands(self, qp, data=None, y_function=None):
+        mgr = Chart.marker_bands
+        if mgr is None or not mgr.show_on_charts:
+            return
+        if self.fstop <= self.fstart:
+            return
+
+        x_min = self.leftMargin + 1
+        x_max = self.leftMargin + self.dim.width
+        y_top = self.topMargin
+        y_bot = self.topMargin + self.dim.height
+
+        qp.save()
+        for band in mgr.active_bands():
+            if band.stop_hz < self.fstart or band.start_hz > self.fstop:
+                continue
+            x0_raw = self.getXPosition(Datapoint(band.start_hz, 0, 0))
+            x1_raw = self.getXPosition(Datapoint(band.stop_hz, 0, 0))
+            x0 = max(x_min, x0_raw)
+            x1 = min(x_max, x1_raw)
+            if x1 <= x0:
+                continue
+
+            base = QtGui.QColor(band.color)
+            fill = QtGui.QColor(base)
+            fill.setAlpha(38)
+            qp.fillRect(int(x0), int(y_top), int(x1 - x0), int(self.dim.height), fill)
+
+            edge = QtGui.QColor(base)
+            edge.setAlpha(155)
+            edge_pen = QtGui.QPen(edge, 1, QtCore.Qt.PenStyle.DashLine)
+            qp.setPen(edge_pen)
+            if x_min <= x0_raw <= x_max:
+                qp.drawLine(int(x0_raw), int(y_top), int(x0_raw), int(y_bot))
+            if x_min <= x1_raw <= x_max:
+                qp.drawLine(int(x1_raw), int(y_top), int(x1_raw), int(y_bot))
+
+            # Band label at top of shaded region
+            label_w = qp.fontMetrics().horizontalAdvance(band.name)
+            if x1 - x0 >= min(label_w + 6, 36):
+                lbl_color = QtGui.QColor(base)
+                lbl_color.setAlpha(235)
+                qp.setPen(lbl_color)
+                cx = int((x0 + x1) / 2 - label_w / 2)
+                cx = max(int(x0) + 3, min(cx, int(x1) - label_w - 3))
+                qp.drawText(cx, int(y_top) + 12, band.name)
+
+        # Channel markers (e.g. FPV Raceband R1-R8)
+        for band, ch in mgr.active_channels():
+            if not (self.fstart <= ch.freq_hz <= self.fstop):
+                continue
+            x = self.getXPosition(Datapoint(ch.freq_hz, 0, 0))
+            if not (x_min <= x <= x_max):
+                continue
+
+            c = QtGui.QColor(ch.color or band.color)
+            line_c = QtGui.QColor(c)
+            line_c.setAlpha(125)
+            qp.setPen(QtGui.QPen(line_c, 1, QtCore.Qt.PenStyle.DotLine))
+            qp.drawLine(int(x), int(y_top), int(x), int(y_bot))
+
+            lbl_w = qp.fontMetrics().horizontalAdvance(ch.label)
+            qp.setPen(c)
+            qp.drawText(int(x - lbl_w / 2), int(y_top) + 26, ch.label)
+
+            if data and y_function is not None:
+                nearest = min(data, key=lambda d: abs(d.freq - ch.freq_hz))
+                y = y_function(nearest)
+                if self.isPlotable(x, y):
+                    qp.setBrush(c)
+                    qp.setPen(QtGui.QPen(Chart.color.text, 1))
+                    qp.drawEllipse(QtCore.QPointF(x, y), 3.5, 3.5)
+
+        qp.restore()
+
     def drawMarkers(self, qp, data=None, y_function=None):
         if data is None:
             data = self.data
         if y_function is None:
             y_function = self.getYPosition
+        self.drawMarkerBands(qp, data, y_function)
         highlighter = QtGui.QPen(QtGui.QColor(20, 0, 255))
         highlighter.setWidth(1)
         for m in self.markers:
