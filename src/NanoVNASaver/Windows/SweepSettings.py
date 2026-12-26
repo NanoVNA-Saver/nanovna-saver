@@ -305,7 +305,7 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         # Include any user-defined bands from self.app.bands not already listed
         model = getattr(self.app, "bands", None)
         if model is not None:
-            for row in range(model.rowCount()):
+            for row in range(model.rowCount(QtCore.QModelIndex())):
                 try:
                     name = str(model.data(model.index(row, 0), Qt.ItemDataRole.DisplayRole) or "")
                     lo = int(model.data(model.index(row, 1), Qt.ItemDataRole.EditRole))
