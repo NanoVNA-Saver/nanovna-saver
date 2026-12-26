@@ -40,9 +40,10 @@ class HighPassAnalysis(Analysis):
 
         layout = self.layout
         layout.addRow(self.label["titel"])
+        m1_name = self.app.markers[0].name if self.app.markers else "Marker 1"
         layout.addRow(
             QtWidgets.QLabel(
-                f"Please place {self.app.markers[0].name}"
+                f"Please place {m1_name}"
                 f" in the filter passband."
             )
         )
@@ -102,13 +103,19 @@ class HighPassAnalysis(Analysis):
         self.label["octave"].setText(f"{octave:.3f}dB/octave")
         self.label["decade"].setText(f"{decade:.3f}dB/decade")
 
-        self.app.markers[0].setFrequency(str(s21[peak].freq))
-        self.app.markers[1].setFrequency(str(cutoff_freq["3.0dB"]))
-        self.app.markers[2].setFrequency(str(cutoff_freq["6.0dB"]))
+        if len(self.app.markers) >= 1:
+            self.app.markers[0].setFrequency(str(s21[peak].freq))
+        if len(self.app.markers) >= 2:
+            self.app.markers[1].setFrequency(str(cutoff_freq["3.0dB"]))
+        if len(self.app.markers) >= 3:
+            self.app.markers[2].setFrequency(str(cutoff_freq["6.0dB"]))
 
         self.set_result(f"Analysis complete ({len(s21)}) points)")
 
     def find_level(self, gains: list[float]) -> int:
+        if not self.app.markers:
+            self.set_result("Please add Marker 1 and place it in the passband.")
+            return -1
         marker = self.app.markers[0]
         logger.debug("Pass band location: %d", marker.location)
         if marker.location < 0:
