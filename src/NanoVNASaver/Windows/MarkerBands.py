@@ -135,7 +135,9 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         lay.addLayout(hdr)
 
         if st.points_count == 0:
-            msg = QtWidgets.QLabel("No sweep points in this band (run sweep covering it).")
+            msg = QtWidgets.QLabel(
+                "No sweep points in this band (run sweep covering it)."
+            )
             msg.setStyleSheet("opacity: 0.7; border: none;")
             msg.setWordWrap(True)
             lay.addWidget(msg)
@@ -169,8 +171,12 @@ class BandStatsWidget(QtWidgets.QGroupBox):
                 btn = QtWidgets.QPushButton(ch.label)
                 btn.setFixedHeight(18)
                 btn.setFixedWidth(44)
-                btn.setToolTip(f"Snap Marker 1 to {ch.label} ({format_frequency_short(ch.target_freq_hz)})")
-                btn.clicked.connect(partial(self._jump_marker1, ch.target_freq_hz))
+                btn.setToolTip(
+                    f"Snap Marker 1 to {ch.label} ({format_frequency_short(ch.target_freq_hz)})"
+                )
+                btn.clicked.connect(
+                    partial(self._jump_marker1, ch.target_freq_hz)
+                )
                 grid.addWidget(btn, r, 0)
 
                 mhz = ch.target_freq_hz / 1e6
@@ -189,7 +195,9 @@ class BandStatsWidget(QtWidgets.QGroupBox):
                     )
                     rl_lbl = QtWidgets.QLabel(f"{ch.rl_db:.1f} dB")
                     x_sign = "+" if ch.x_ohm >= 0 else ""
-                    z_lbl = QtWidgets.QLabel(f"{ch.r_ohm:.0f}{x_sign}{ch.x_ohm:.0f}j Ω")
+                    z_lbl = QtWidgets.QLabel(
+                        f"{ch.r_ohm:.0f}{x_sign}{ch.x_ohm:.0f}j Ω"
+                    )
                     for w in (swr_lbl, rl_lbl, z_lbl):
                         w.setStyleSheet("border: none;")
                     grid.addWidget(swr_lbl, r, 2)
@@ -238,7 +246,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         opts_row = QtWidgets.QHBoxLayout()
         opts_row.setSpacing(12)
         self._chk_show_bands = QtWidgets.QCheckBox("Draw bands on charts")
-        self._chk_show_channels = QtWidgets.QCheckBox("Draw band channel markers")
+        self._chk_show_channels = QtWidgets.QCheckBox(
+            "Draw band channel markers"
+        )
         opts_row.addWidget(self._chk_show_bands)
         opts_row.addWidget(self._chk_show_channels)
         opts_row.addStretch(1)
@@ -248,7 +258,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         opts_row.addWidget(btn_save_prof)
 
         btn_fit = QtWidgets.QPushButton("Fit Sweep to Bands (+15%)")
-        btn_fit.setToolTip("Set sweep Start/Stop to cover all enabled bands with 15% margin")
+        btn_fit.setToolTip(
+            "Set sweep Start/Stop to cover all enabled bands with 15% margin"
+        )
         btn_fit.clicked.connect(self._fit_sweep_to_bands)
         opts_row.addWidget(btn_fit)
 
@@ -307,12 +319,16 @@ class MarkerBandsWindow(QtWidgets.QWidget):
 
         # Channel markers inside band
         ch_hdr = QtWidgets.QHBoxLayout()
-        ch_hdr.addWidget(QtWidgets.QLabel("<b>Channel markers in this band</b>"))
+        ch_hdr.addWidget(
+            QtWidgets.QLabel("<b>Channel markers in this band</b>")
+        )
         ch_hdr.addStretch(1)
         ed_v.addLayout(ch_hdr)
 
         self._ch_table = QtWidgets.QTableWidget(0, 3)
-        self._ch_table.setHorizontalHeaderLabels(["On", "Label", "Frequency (MHz)"])
+        self._ch_table.setHorizontalHeaderLabels(
+            ["On", "Label", "Frequency (MHz)"]
+        )
         self._ch_table.horizontalHeader().setStretchLastSection(True)
         self._ch_table.setColumnWidth(0, 38)
         self._ch_table.setColumnWidth(1, 80)
@@ -355,7 +371,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         btn_apply.clicked.connect(lambda: self._apply(close=False))
         btn_ok = QtWidgets.QPushButton("Apply && Close")
         btn_ok.setDefault(True)
-        btn_ok.setStyleSheet("QPushButton { font-weight: 600; padding: 5px 14px; }")
+        btn_ok.setStyleSheet(
+            "QPushButton { font-weight: 600; padding: 5px 14px; }"
+        )
         btn_ok.clicked.connect(lambda: self._apply(close=True))
         footer.addWidget(btn_cancel)
         footer.addWidget(btn_apply)
@@ -405,8 +423,12 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         if span is None:
             return
         start, stop = span
-        self.app.sweep_control.inputs["Start"].setText(format_frequency_sweep(start))
-        self.app.sweep_control.inputs["Stop"].setText(format_frequency_sweep(stop))
+        self.app.sweep_control.inputs["Start"].setText(
+            format_frequency_sweep(start)
+        )
+        self.app.sweep_control.inputs["Stop"].setText(
+            format_frequency_sweep(stop)
+        )
         self.app.sweep_control.update_center_span()
         self.app.sweep_control.update_step_size()
         try:
@@ -436,7 +458,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             text = f"{b.name}  ({format_frequency_short(b.start_hz)}–{format_frequency_short(b.stop_hz)}){ch_txt}"
             item = QtWidgets.QListWidgetItem(text)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked if b.enabled else Qt.CheckState.Unchecked)
+            item.setCheckState(
+                Qt.CheckState.Checked if b.enabled else Qt.CheckState.Unchecked
+            )
             pix = QtGui.QPixmap(12, 12)
             pix.fill(QtGui.QColor(b.color))
             item.setIcon(QtGui.QIcon(pix))
@@ -482,15 +506,25 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         self._ch_table.setRowCount(len(band.channels))
         for r, ch in enumerate(band.channels):
             chk = QtWidgets.QTableWidgetItem()
-            chk.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-            chk.setCheckState(Qt.CheckState.Checked if ch.enabled else Qt.CheckState.Unchecked)
+            chk.setFlags(
+                Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsEnabled
+                | Qt.ItemFlag.ItemIsSelectable
+            )
+            chk.setCheckState(
+                Qt.CheckState.Checked if ch.enabled else Qt.CheckState.Unchecked
+            )
             self._ch_table.setItem(r, 0, chk)
             self._ch_table.setItem(r, 1, QtWidgets.QTableWidgetItem(ch.label))
-            self._ch_table.setItem(r, 2, QtWidgets.QTableWidgetItem(f"{ch.freq_hz / 1e6:.3f}"))
+            self._ch_table.setItem(
+                r, 2, QtWidgets.QTableWidgetItem(f"{ch.freq_hz / 1e6:.3f}")
+            )
         self._ch_table.blockSignals(False)
 
     def _on_editor_changed(self) -> None:
-        if self._syncing_editor or not (0 <= self._selected_idx < len(self._draft_bands)):
+        if self._syncing_editor or not (
+            0 <= self._selected_idx < len(self._draft_bands)
+        ):
             return
         b = self._draft_bands[self._selected_idx]
         b.name = self._ed_name.text().strip() or "Band"
@@ -501,14 +535,18 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         if item is not None:
             self._band_list.blockSignals(True)
             ch_txt = f"  [{len(b.channels)} ch]" if b.channels else ""
-            item.setText(f"{b.name}  ({format_frequency_short(b.start_hz)}–{format_frequency_short(b.stop_hz)}){ch_txt}")
+            item.setText(
+                f"{b.name}  ({format_frequency_short(b.start_hz)}–{format_frequency_short(b.stop_hz)}){ch_txt}"
+            )
             self._band_list.blockSignals(False)
 
     def _pick_band_color(self) -> None:
         if not (0 <= self._selected_idx < len(self._draft_bands)):
             return
         b = self._draft_bands[self._selected_idx]
-        c = QtWidgets.QColorDialog.getColor(QtGui.QColor(b.color), self, "Band color")
+        c = QtWidgets.QColorDialog.getColor(
+            QtGui.QColor(b.color), self, "Band color"
+        )
         if c.isValid():
             b.color = c.name()
             for ch in b.channels:
@@ -517,13 +555,17 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             self._refresh_band_list(select_row=self._selected_idx)
 
     def _add_band(self) -> None:
-        color = DEFAULT_BAND_COLORS[len(self._draft_bands) % len(DEFAULT_BAND_COLORS)]
+        color = DEFAULT_BAND_COLORS[
+            len(self._draft_bands) % len(DEFAULT_BAND_COLORS)
+        ]
         start = self.app.sweep_control.get_start()
         stop = self.app.sweep_control.get_end()
         if start <= 0 or stop <= start:
             start, stop = 5_725_000_000, 5_850_000_000
         self._draft_bands.append(
-            MarkerBand(f"Band {len(self._draft_bands) + 1}", start, stop, color, True)
+            MarkerBand(
+                f"Band {len(self._draft_bands) + 1}", start, stop, color, True
+            )
         )
         self._draft_profile = "Custom"
         self._refresh_band_list(select_row=len(self._draft_bands) - 1)
@@ -535,8 +577,12 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             next_row = min(self._selected_idx, len(self._draft_bands) - 1)
             self._refresh_band_list(select_row=next_row)
 
-    def _on_channel_table_changed(self, item: QtWidgets.QTableWidgetItem) -> None:
-        if self._syncing_editor or not (0 <= self._selected_idx < len(self._draft_bands)):
+    def _on_channel_table_changed(
+        self, item: QtWidgets.QTableWidgetItem
+    ) -> None:
+        if self._syncing_editor or not (
+            0 <= self._selected_idx < len(self._draft_bands)
+        ):
             return
         b = self._draft_bands[self._selected_idx]
         r, col = item.row(), item.column()
@@ -551,7 +597,7 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             try:
                 mhz = float(item.text().strip().replace(",", "."))
                 if mhz > 0:
-                    ch.freq_hz = int(round(mhz * 1e6))
+                    ch.freq_hz = round(mhz * 1e6)
             except ValueError:
                 pass
         self._draft_profile = "Custom"
@@ -564,7 +610,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         hz = self._ch_new_freq.hz()
         if hz <= 0:
             return
-        b.channels.append(ChannelMarker(label=lbl, freq_hz=hz, color=b.color, enabled=True))
+        b.channels.append(
+            ChannelMarker(label=lbl, freq_hz=hz, color=b.color, enabled=True)
+        )
         self._ch_new_label.clear()
         self._draft_profile = "Custom"
         self._refresh_channel_table(b)

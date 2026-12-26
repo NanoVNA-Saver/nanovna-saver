@@ -48,27 +48,87 @@ class BandPreset:
 
 BUILTIN_PRESETS: tuple[BandPreset, ...] = (
     # ISM / Wi-Fi / FPV / IoT
-    BandPreset("Wi-Fi 2.4 GHz", 2_400_000_000, 2_495_000_000, "ISM / Wi-Fi", "wlan bt ble 2.4g"),
-    BandPreset("Wi-Fi 5 GHz", 5_150_000_000, 5_850_000_000, "ISM / Wi-Fi", "wlan 5g"),
-    BandPreset("FPV 5.8 GHz", 5_645_000_000, 5_945_000_000, "ISM / Wi-Fi", "5.8g drone video"),
-    BandPreset("5 – 6 GHz", 5_000_000_000, 6_000_000_000, "ISM / Wi-Fi", "5g 6g wide"),
-    BandPreset("LoRa 433 EU", 433_050_000, 434_790_000, "ISM / Wi-Fi", "ism 433 meshtastic"),
-    BandPreset("LoRa 868 EU", 863_000_000, 870_000_000, "ISM / Wi-Fi", "ism 868 meshtastic"),
-    BandPreset("LoRa 915 US", 902_000_000, 928_000_000, "ISM / Wi-Fi", "ism 915 33cm"),
-    BandPreset("PMR446", 446_000_000, 446_200_000, "ISM / Wi-Fi", "pmr uhf walkie"),
-    BandPreset("ADS-B 1090", 1_070_000_000, 1_110_000_000, "ISM / Wi-Fi", "adsb 1090 aircraft"),
-    BandPreset("GPS L1", 1_555_000_000, 1_595_000_000, "ISM / Wi-Fi", "gnss 1575"),
-    BandPreset("FM Radio", 87_500_000, 108_000_000, "ISM / Wi-Fi", "broadcast vhf"),
-    BandPreset("Full LiteVNA", 50_000, 6_300_000_000, "ISM / Wi-Fi", "wide all max"),
+    BandPreset(
+        "Wi-Fi 2.4 GHz",
+        2_400_000_000,
+        2_495_000_000,
+        "ISM / Wi-Fi",
+        "wlan bt ble 2.4g",
+    ),
+    BandPreset(
+        "Wi-Fi 5 GHz", 5_150_000_000, 5_850_000_000, "ISM / Wi-Fi", "wlan 5g"
+    ),
+    BandPreset(
+        "FPV 5.8 GHz",
+        5_645_000_000,
+        5_945_000_000,
+        "ISM / Wi-Fi",
+        "5.8g drone video",
+    ),
+    BandPreset(
+        "5 – 6 GHz", 5_000_000_000, 6_000_000_000, "ISM / Wi-Fi", "5g 6g wide"
+    ),
+    BandPreset(
+        "LoRa 433 EU",
+        433_050_000,
+        434_790_000,
+        "ISM / Wi-Fi",
+        "ism 433 meshtastic",
+    ),
+    BandPreset(
+        "LoRa 868 EU",
+        863_000_000,
+        870_000_000,
+        "ISM / Wi-Fi",
+        "ism 868 meshtastic",
+    ),
+    BandPreset(
+        "LoRa 915 US", 902_000_000, 928_000_000, "ISM / Wi-Fi", "ism 915 33cm"
+    ),
+    BandPreset(
+        "PMR446", 446_000_000, 446_200_000, "ISM / Wi-Fi", "pmr uhf walkie"
+    ),
+    BandPreset(
+        "ADS-B 1090",
+        1_070_000_000,
+        1_110_000_000,
+        "ISM / Wi-Fi",
+        "adsb 1090 aircraft",
+    ),
+    BandPreset(
+        "GPS L1", 1_555_000_000, 1_595_000_000, "ISM / Wi-Fi", "gnss 1575"
+    ),
+    BandPreset(
+        "FM Radio", 87_500_000, 108_000_000, "ISM / Wi-Fi", "broadcast vhf"
+    ),
+    BandPreset(
+        "Full LiteVNA", 50_000, 6_300_000_000, "ISM / Wi-Fi", "wide all max"
+    ),
     # VHF / UHF / SHF HAM
     BandPreset("6 m", 50_000_000, 52_000_000, "VHF / UHF / SHF", "50mhz ham"),
     BandPreset("4 m", 70_000_000, 70_500_000, "VHF / UHF / SHF", "70mhz ham"),
-    BandPreset("2 m", 144_000_000, 146_000_000, "VHF / UHF / SHF", "145mhz vhf ham"),
-    BandPreset("70 cm", 430_000_000, 440_000_000, "VHF / UHF / SHF", "435mhz uhf ham"),
-    BandPreset("23 cm", 1_240_000_000, 1_300_000_000, "VHF / UHF / SHF", "1.2g ham"),
-    BandPreset("13 cm", 2_300_000_000, 2_450_000_000, "VHF / UHF / SHF", "2.4g ham"),
-    BandPreset("9 cm", 3_400_000_000, 3_475_000_000, "VHF / UHF / SHF", "3.4g ham"),
-    BandPreset("6 cm / 5 cm", 5_650_000_000, 5_850_000_000, "VHF / UHF / SHF", "5.7g 5.8g ham"),
+    BandPreset(
+        "2 m", 144_000_000, 146_000_000, "VHF / UHF / SHF", "145mhz vhf ham"
+    ),
+    BandPreset(
+        "70 cm", 430_000_000, 440_000_000, "VHF / UHF / SHF", "435mhz uhf ham"
+    ),
+    BandPreset(
+        "23 cm", 1_240_000_000, 1_300_000_000, "VHF / UHF / SHF", "1.2g ham"
+    ),
+    BandPreset(
+        "13 cm", 2_300_000_000, 2_450_000_000, "VHF / UHF / SHF", "2.4g ham"
+    ),
+    BandPreset(
+        "9 cm", 3_400_000_000, 3_475_000_000, "VHF / UHF / SHF", "3.4g ham"
+    ),
+    BandPreset(
+        "6 cm / 5 cm",
+        5_650_000_000,
+        5_850_000_000,
+        "VHF / UHF / SHF",
+        "5.7g 5.8g ham",
+    ),
     # HF HAM
     BandPreset("160 m", 1_810_000, 2_000_000, "HF", "1.8mhz ham"),
     BandPreset("80 m", 3_500_000, 3_800_000, "HF", "3.5mhz ham"),
@@ -113,7 +173,7 @@ class _CommaFriendlySpinBox(QtWidgets.QDoubleSpinBox):
 class FrequencySpinWidget(QtWidgets.QWidget):
     """Numeric frequency input paired with an explicit Hz/kHz/MHz/GHz unit picker."""
 
-    valueChanged = Signal(object)
+    valueChanged = Signal(object)  # noqa: N815
 
     def __init__(self, initial_hz: int = 100_000_000, parent=None):
         super().__init__(parent)
@@ -169,7 +229,7 @@ class FrequencySpinWidget(QtWidgets.QWidget):
 
     def hz(self) -> int:
         mult = float(self.unit.currentData())
-        return max(0, int(round(self.spin.value() * mult)))
+        return max(0, round(self.spin.value() * mult))
 
     def set_hz(self, hz: int) -> None:
         hz = max(0, int(hz))
@@ -191,7 +251,7 @@ class FrequencySpinWidget(QtWidgets.QWidget):
 
 
 class _PresetButton(QtWidgets.QPushButton):
-    doubleClicked = Signal()
+    doubleClicked = Signal()  # noqa: N815
 
     def mouseDoubleClickEvent(self, event: QtGui.QMouseEvent) -> None:
         self.doubleClicked.emit()
@@ -238,7 +298,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
     # Presets section
     # ------------------------------------------------------------------
     def _build_presets_box(self) -> QtWidgets.QGroupBox:
-        box = QtWidgets.QGroupBox("Band presets  (click = fill, double-click = apply & sweep)")
+        box = QtWidgets.QGroupBox(
+            "Band presets  (click = fill, double-click = apply & sweep)"
+        )
         layout = QtWidgets.QVBoxLayout(box)
         layout.setSpacing(8)
 
@@ -259,7 +321,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         top_bar.addStretch(1)
 
         self._search_input = QtWidgets.QLineEdit()
-        self._search_input.setPlaceholderText("Filter (e.g. 5.8, wifi, 2m, lora)...")
+        self._search_input.setPlaceholderText(
+            "Filter (e.g. 5.8, wifi, 2m, lora)..."
+        )
         self._search_input.setClearButtonEnabled(True)
         self._search_input.setFixedWidth(210)
         self._search_input.setFixedHeight(26)
@@ -286,7 +350,13 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         pad_row.addWidget(QtWidgets.QLabel("Band margin:"))
         self._pad_group = QtWidgets.QButtonGroup(self)
         self._pad_group.setExclusive(True)
-        for label, val in (("0%", 0), ("+10%", 10), ("+25%", 25), ("+50%", 50), ("+100%", 100)):
+        for label, val in (
+            ("0%", 0),
+            ("+10%", 10),
+            ("+25%", 25),
+            ("+50%", 50),
+            ("+100%", 100),
+        ):
             btn = QtWidgets.QPushButton(label)
             btn.setCheckable(True)
             btn.setChecked(val == self.padding)
@@ -307,9 +377,22 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         if model is not None:
             for row in range(model.rowCount(QtCore.QModelIndex())):
                 try:
-                    name = str(model.data(model.index(row, 0), Qt.ItemDataRole.DisplayRole) or "")
-                    lo = int(model.data(model.index(row, 1), Qt.ItemDataRole.EditRole))
-                    hi = int(model.data(model.index(row, 2), Qt.ItemDataRole.EditRole))
+                    name = str(
+                        model.data(
+                            model.index(row, 0), Qt.ItemDataRole.DisplayRole
+                        )
+                        or ""
+                    )
+                    lo = int(
+                        model.data(
+                            model.index(row, 1), Qt.ItemDataRole.EditRole
+                        )
+                    )
+                    hi = int(
+                        model.data(
+                            model.index(row, 2), Qt.ItemDataRole.EditRole
+                        )
+                    )
                 except (TypeError, ValueError):
                     continue
                 if name and hi > lo and (lo, hi) not in known:
@@ -337,7 +420,7 @@ class SweepSettingsWindow(QtWidgets.QWidget):
                 hay = f"{p.name} {p.keywords} {format_frequency_short(p.start_hz)} {format_frequency_short(p.stop_hz)}".lower()
                 if query not in hay:
                     continue
-            elif self._active_category != "All" and p.category != self._active_category:
+            elif self._active_category not in {"All", p.category}:
                 continue
             filtered.append(p)
 
@@ -377,8 +460,13 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         if self.padding > 0:
             span = stop - start
             pad = round(span * self.padding / 100)
-            min_f = int(getattr(self.app.vna, "sweep_min_freq_hz", 50_000) or 50_000)
-            max_f = int(getattr(self.app.vna, "sweep_max_freq_hz", 6_300_000_000) or 6_300_000_000)
+            min_f = int(
+                getattr(self.app.vna, "sweep_min_freq_hz", 50_000) or 50_000
+            )
+            max_f = int(
+                getattr(self.app.vna, "sweep_max_freq_hz", 6_300_000_000)
+                or 6_300_000_000
+            )
             start = max(min_f, start - pad)
             stop = min(max_f, stop + pad)
         self._set_frequency_range(start, stop)
@@ -403,7 +491,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         mode_row.addStretch(1)
 
         self._summary_label = QtWidgets.QLabel()
-        self._summary_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._summary_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         mode_row.addWidget(self._summary_label)
         layout.addLayout(mode_row)
 
@@ -506,7 +596,10 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         pts_per_seg = self._selected_points()
         segs = self._segments_spin.value()
         total_pts = max(2, pts_per_seg * segs)
-        max_f = int(getattr(self.app.vna, "sweep_max_freq_hz", 6_300_000_000) or 6_300_000_000)
+        max_f = int(
+            getattr(self.app.vna, "sweep_max_freq_hz", 6_300_000_000)
+            or 6_300_000_000
+        )
 
         err = ""
         if start <= 0 or stop <= 0:
@@ -518,7 +611,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
 
         if err:
             self._validation_label.setText(err)
-            self._validation_label.setStyleSheet("color: #f87171; font-weight: 600;")
+            self._validation_label.setStyleSheet(
+                "color: #f87171; font-weight: 600;"
+            )
             self._summary_label.setText("")
             self._btn_apply.setEnabled(False)
             self._btn_apply_sweep.setEnabled(False)
@@ -611,7 +706,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
 
         self._btn_apply = QtWidgets.QPushButton("Apply")
         self._btn_apply.setMinimumWidth(95)
-        self._btn_apply.clicked.connect(lambda: self._apply_changes(start_sweep=False))
+        self._btn_apply.clicked.connect(
+            lambda: self._apply_changes(start_sweep=False)
+        )
 
         self._btn_apply_sweep = QtWidgets.QPushButton("Apply && Sweep")
         self._btn_apply_sweep.setMinimumWidth(130)
@@ -619,7 +716,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         self._btn_apply_sweep.setStyleSheet(
             "QPushButton { font-weight: 600; padding: 5px 14px; }"
         )
-        self._btn_apply_sweep.clicked.connect(lambda: self._apply_changes(start_sweep=True))
+        self._btn_apply_sweep.clicked.connect(
+            lambda: self._apply_changes(start_sweep=True)
+        )
 
         row.addWidget(btn_cancel)
         row.addWidget(self._btn_apply)
@@ -656,7 +755,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         stop = self.app.sweep_control.get_end()
         if start <= 0 or stop <= start:
             start, stop = 50_000_000, 900_000_000
-        self._segments_spin.setValue(max(1, self.app.sweep_control.get_segments()))
+        self._segments_spin.setValue(
+            max(1, self.app.sweep_control.get_segments())
+        )
         self._input_title.setText(self.app.sweep.properties.name)
 
         mode = self.app.sweep.properties.mode
@@ -704,8 +805,12 @@ class SweepSettingsWindow(QtWidgets.QWidget):
 
         # Apply segments & frequency range to main SweepControl
         self.app.sweep_control.set_segments(self._segments_spin.value())
-        self.app.sweep_control.inputs["Start"].setText(format_frequency_sweep(start))
-        self.app.sweep_control.inputs["Stop"].setText(format_frequency_sweep(stop))
+        self.app.sweep_control.inputs["Start"].setText(
+            format_frequency_sweep(start)
+        )
+        self.app.sweep_control.inputs["Stop"].setText(
+            format_frequency_sweep(stop)
+        )
         self.app.sweep_control.update_center_span()
         self.app.sweep_control.update_step_size()
         if hasattr(self.app, "update_toolbar_range"):
@@ -731,7 +836,9 @@ class SweepSettingsWindow(QtWidgets.QWidget):
             )
             lo_str = format_frequency_short(freq_range[0])
             hi_str = format_frequency_short(freq_range[1])
-            self._power_layout.addRow(f"TX power ({lo_str} – {hi_str}):", power_sel)
+            self._power_layout.addRow(
+                f"TX power ({lo_str} – {hi_str}):", power_sel
+            )
         self._populate_points()
         self._update_summary()
 

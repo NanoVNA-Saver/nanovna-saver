@@ -50,8 +50,7 @@ class _AutoSizeOnFirstShow(QtCore.QObject):
             target_w = max(360, hint.width() + pad_w)
             target_h = max(240, hint.height() + pad_h)
             screen = (
-                self._window.screen()
-                or QtWidgets.QApplication.primaryScreen()
+                self._window.screen() or QtWidgets.QApplication.primaryScreen()
             )
             if screen is not None:
                 avail = screen.availableGeometry()

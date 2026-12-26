@@ -6,7 +6,7 @@
 import logging
 from typing import TYPE_CHECKING
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtWidgets
 from PySide6.QtWidgets import QCheckBox
 
 from ..Defaults import get_app_config
@@ -81,7 +81,7 @@ class MarkerControl(Control):
         mgr = self.app.marker_profiles
         self.marker_profile_combo.blockSignals(True)
         self.marker_profile_combo.clear()
-        names = ["Custom"] + mgr.profile_names()
+        names = ["Custom", *mgr.profile_names()]
         if mgr.active_profile not in names:
             names.append(mgr.active_profile)
         self.marker_profile_combo.addItems(names)

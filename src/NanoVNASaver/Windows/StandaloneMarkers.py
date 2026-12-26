@@ -252,9 +252,13 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             name_ed = QtWidgets.QLineEdit(m.name)
             name_ed.setFixedWidth(105)
             name_ed.setPlaceholderText(f"Marker {i + 1}")
-            name_ed.editingFinished.connect(partial(self._on_name_edited, i, name_ed))
+            name_ed.editingFinished.connect(
+                partial(self._on_name_edited, i, name_ed)
+            )
 
-            cur_hz = m.freq if m.freq > 0 else self.app.sweep_control.get_start()
+            cur_hz = (
+                m.freq if m.freq > 0 else self.app.sweep_control.get_start()
+            )
             if cur_hz <= 0:
                 cur_hz = 100_000_000
             freq_spin = FrequencySpinWidget(cur_hz)
@@ -262,12 +266,16 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
 
             btn_min = QtWidgets.QPushButton("↓ Min")
             btn_min.setFixedWidth(52)
-            btn_min.setToolTip("Snap this marker to minimum SWR in current sweep")
+            btn_min.setToolTip(
+                "Snap this marker to minimum SWR in current sweep"
+            )
             btn_min.clicked.connect(partial(self._snap_marker_to_min_swr, i))
 
             readout = QtWidgets.QLabel(self._format_marker_readout(m))
             readout.setFixedWidth(125)
-            readout.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            readout.setAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
             readout.setStyleSheet("opacity: 0.85;")
 
             btn_del = QtWidgets.QPushButton("✕")
@@ -285,7 +293,12 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
 
             self._rows_layout.addWidget(row_w)
             self._row_widgets.append(
-                {"color_btn": color_btn, "name_ed": name_ed, "freq_spin": freq_spin, "readout": readout}
+                {
+                    "color_btn": color_btn,
+                    "name_ed": name_ed,
+                    "freq_spin": freq_spin,
+                    "readout": readout,
+                }
             )
 
         self._rows_layout.addStretch(1)
@@ -303,7 +316,9 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
     def _refresh_readouts(self) -> None:
         for i, rw in enumerate(self._row_widgets):
             if i < len(self.app.markers):
-                rw["readout"].setText(self._format_marker_readout(self.app.markers[i]))
+                rw["readout"].setText(
+                    self._format_marker_readout(self.app.markers[i])
+                )
 
     def _set_mouse_marker(self, idx: int) -> None:
         if 0 <= idx < len(self.app.markers):
@@ -313,7 +328,9 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         if not (0 <= idx < len(self.app.markers)):
             return
         m = self.app.markers[idx]
-        c = QtWidgets.QColorDialog.getColor(m.color, self, f"Color for {m.name}")
+        c = QtWidgets.QColorDialog.getColor(
+            m.color, self, f"Color for {m.name}"
+        )
         if c.isValid():
             m.setColor(c)
             self.app.markerUpdated(m)
@@ -365,7 +382,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             return
         for i, m in enumerate(self.app.markers):
             frac = 0.5 if n == 1 else i / (n - 1)
-            hz = int(round(start + frac * (stop - start)))
+            hz = round(start + frac * (stop - start))
             m.setFrequency(format_frequency_sweep(hz))
             self.app.markerUpdated(m)
         self.app.marker_profiles.set_active("Custom")
@@ -408,7 +425,9 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             self.app.marker_control.check_delta_reference.setChecked(checked)
 
     def _on_lock_toggled(self, checked: bool) -> None:
-        if not self._syncing and hasattr(self.app.marker_control, "lock_radiobutton"):
+        if not self._syncing and hasattr(
+            self.app.marker_control, "lock_radiobutton"
+        ):
             self.app.marker_control.lock_radiobutton.setChecked(checked)
 
     def _open_fields_settings(self) -> None:
@@ -420,10 +439,16 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
         self._syncing = True
-        self._chk_delta.setChecked(self.app.marker_control.check_delta.isChecked())
-        self._chk_ref.setChecked(self.app.marker_control.check_delta_reference.isChecked())
+        self._chk_delta.setChecked(
+            self.app.marker_control.check_delta.isChecked()
+        )
+        self._chk_ref.setChecked(
+            self.app.marker_control.check_delta_reference.isChecked()
+        )
         if hasattr(self.app.marker_control, "lock_radiobutton"):
-            self._chk_lock.setChecked(self.app.marker_control.lock_radiobutton.isChecked())
+            self._chk_lock.setChecked(
+                self.app.marker_control.lock_radiobutton.isChecked()
+            )
         self._syncing = False
         self._rebuild_profile_buttons()
         self._rebuild_rows()

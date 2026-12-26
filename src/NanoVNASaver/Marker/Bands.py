@@ -272,9 +272,7 @@ def compute_band_stats(
         if not band.enabled:
             continue
 
-        in_band = [
-            dp for dp in s11 if band.start_hz <= dp.freq <= band.stop_hz
-        ]
+        in_band = [dp for dp in s11 if band.start_hz <= dp.freq <= band.stop_hz]
 
         # Channel readings (nearest sweep point if channel lies inside sweep)
         ch_readings: list[ChannelReading] = []
@@ -330,7 +328,9 @@ def compute_band_stats(
         worst_rl = _safe_rl_db(max_dp)
         worst_gamma = min(0.9999, abs(max_dp.z))
         worst_refl_pct = (worst_gamma * worst_gamma) * 100.0
-        worst_ml_db = -10.0 * math.log10(max(1e-6, 1.0 - worst_gamma * worst_gamma))
+        worst_ml_db = -10.0 * math.log10(
+            max(1e-6, 1.0 - worst_gamma * worst_gamma)
+        )
 
         n = len(swrs)
         pct_15 = 100.0 * sum(1 for s, _ in swrs if s <= 1.5) / n
@@ -420,7 +420,9 @@ class MarkerBandManager(QtCore.QObject):
         self.save()
         self.changed.emit()
 
-    def set_bands(self, bands: list[MarkerBand], profile_name: str | None = None) -> None:
+    def set_bands(
+        self, bands: list[MarkerBand], profile_name: str | None = None
+    ) -> None:
         self.bands = copy.deepcopy(bands)
         if profile_name is not None:
             self.active_profile = profile_name
@@ -436,7 +438,9 @@ class MarkerBandManager(QtCore.QObject):
         self.changed.emit()
 
     def combined_span(self, pad_percent: int = 15) -> tuple[int, int] | None:
-        enabled = [b for b in self.bands if b.enabled and b.stop_hz > b.start_hz]
+        enabled = [
+            b for b in self.bands if b.enabled and b.stop_hz > b.start_hz
+        ]
         if not enabled:
             return None
         lo = min(b.start_hz for b in enabled)
@@ -531,6 +535,8 @@ class MarkerBandManager(QtCore.QObject):
                         self.save()
                 return
             except Exception as exc:
-                logger.warning("Failed to load marker bands, using defaults: %s", exc)
+                logger.warning(
+                    "Failed to load marker bands, using defaults: %s", exc
+                )
         self.active_profile = "DJI O4 (5.1 + 5.8 GHz)"
         self.bands = copy.deepcopy(builtins[self.active_profile])
