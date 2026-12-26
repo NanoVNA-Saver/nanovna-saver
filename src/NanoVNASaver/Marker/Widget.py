@@ -128,8 +128,8 @@ class Marker(QtCore.QObject, Value):
         self.label = {
             label.label_id: MarkerLabel(label.name) for label in TYPES
         }
-        self.label["actualfreq"].setMinimumWidth(100)
-        self.label["returnloss"].setMinimumWidth(80)
+        self.label["actualfreq"].setMinimumWidth(68)
+        self.label["returnloss"].setMinimumWidth(52)
 
         ###############################################################
         # Marker control layout
@@ -182,15 +182,17 @@ class Marker(QtCore.QObject, Value):
         # line only if more then 3 selected
         self.left_form = QtWidgets.QFormLayout()
         self.left_form.setVerticalSpacing(0)
-        self.left_form.setHorizontalSpacing(6)
+        self.left_form.setHorizontalSpacing(4)
+        self.left_form.setContentsMargins(0, 0, 0, 0)
         self.right_form = QtWidgets.QFormLayout()
         self.right_form.setVerticalSpacing(0)
-        self.right_form.setHorizontalSpacing(6)
-        box_layout.setContentsMargins(6, 4, 6, 4)
-        box_layout.setSpacing(6)
-        box_layout.addLayout(self.left_form)
+        self.right_form.setHorizontalSpacing(4)
+        self.right_form.setContentsMargins(0, 0, 0, 0)
+        box_layout.setContentsMargins(5, 3, 5, 3)
+        box_layout.setSpacing(5)
+        box_layout.addLayout(self.left_form, 1)
         box_layout.addWidget(line)
-        box_layout.addLayout(self.right_form)
+        box_layout.addLayout(self.right_form, 1)
 
         self.buildForm()
 
@@ -210,9 +212,9 @@ class Marker(QtCore.QObject, Value):
         self.qsettings.setValue(f"Marker{self.index}Color", self.color)
 
     def setScale(self, scale):
-        self.group_box.setMaximumWidth(int(520 * scale))
-        self.label["actualfreq"].setMinimumWidth(int(88 * scale))
-        self.label["returnloss"].setMinimumWidth(int(68 * scale))
+        self.group_box.setMaximumWidth(int(480 * scale))
+        self.label["actualfreq"].setMinimumWidth(int(64 * scale))
+        self.label["returnloss"].setMinimumWidth(int(50 * scale))
         if self.colored_text:
             self.group_box.setStyleSheet(
                 f"QGroupBox {{ color: {self.color.name()}; "
@@ -328,7 +330,13 @@ class Marker(QtCore.QObject, Value):
     ):
         if not s11:
             return
-        if self.location == -1:  # initial position
+        if self.location == -1:
+            if self.freq > 0:
+                # Marker is intentionally set outside the current sweep range
+                self.label["actualfreq"].setText(
+                    f"{format_frequency_space(self.freq)} (out)"
+                )
+                return
             try:
                 location = (self.index - 1) / (
                     (self._instances - 1) * (len(s11) - 1)

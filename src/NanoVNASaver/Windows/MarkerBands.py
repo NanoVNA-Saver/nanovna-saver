@@ -120,8 +120,8 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             f"QFrame {{ border: 1px solid {st.band.color}; border-radius: 5px; }}"
         )
         lay = QtWidgets.QVBoxLayout(card)
-        lay.setContentsMargins(8, 6, 8, 6)
-        lay.setSpacing(4)
+        lay.setContentsMargins(6, 5, 6, 5)
+        lay.setSpacing(3)
 
         # Header: dot + name + range + grade badge
         hdr = QtWidgets.QHBoxLayout()
@@ -166,14 +166,14 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         # Channel table (e.g., Raceband R1-R8)
         if st.channels:
             grid = QtWidgets.QGridLayout()
-            grid.setContentsMargins(0, 4, 0, 0)
-            grid.setHorizontalSpacing(8)
-            grid.setVerticalSpacing(2)
+            grid.setContentsMargins(0, 2, 0, 0)
+            grid.setHorizontalSpacing(6)
+            grid.setVerticalSpacing(1)
 
             for r, ch in enumerate(st.channels):
                 btn = QtWidgets.QPushButton(ch.label)
-                btn.setFixedHeight(20)
-                btn.setFixedWidth(36)
+                btn.setFixedHeight(18)
+                btn.setFixedWidth(34)
                 btn.setToolTip(f"Snap Marker 1 to {ch.label} ({format_frequency_short(ch.target_freq_hz)})")
                 btn.clicked.connect(partial(self._jump_marker1, ch.target_freq_hz))
                 grid.addWidget(btn, r, 0)

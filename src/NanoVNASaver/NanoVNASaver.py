@@ -288,7 +288,7 @@ class NanoVNASaver(QWidget):
         right_column.setContentsMargins(0, 0, 0, 0)
         right_column.addLayout(self.charts_layout)
 
-        self.marker_frame.setMinimumWidth(315)
+        self.marker_frame.setMinimumWidth(295)
         self.marker_frame.setHidden(app_config.gui.markers_hidden)
         self.tb_btn_data.setChecked(not app_config.gui.markers_hidden)
 
@@ -303,8 +303,8 @@ class NanoVNASaver(QWidget):
         self.splitter.restoreState(app_config.gui.splitter_sizes)
         if not app_config.gui.markers_hidden:
             sizes = self.splitter.sizes()
-            if len(sizes) == 2 and sizes[0] < 315:
-                self.splitter.setSizes([330, max(600, sum(sizes) - 330)])
+            if len(sizes) == 2 and (sizes[0] < 295 or sizes[0] > 380):
+                self.splitter.setSizes([315, max(600, sum(sizes) - 315)])
 
         layout.addWidget(self.left_scroll)
         layout.addWidget(self.splitter, 1)
@@ -353,6 +353,9 @@ class NanoVNASaver(QWidget):
 
         self.marker_scroll = QtWidgets.QScrollArea()
         self.marker_scroll.setWidgetResizable(True)
+        self.marker_scroll.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
         self.marker_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self.marker_scroll.setVisible(len(self.markers) > 0)
 
@@ -371,49 +374,37 @@ class NanoVNASaver(QWidget):
         marker_vsplit.addWidget(self.marker_scroll)
         marker_vsplit.addWidget(self.band_stats_widget)
         marker_vsplit.setStretchFactor(0, 1)
-        marker_vsplit.setStretchFactor(1, 1)
+        marker_vsplit.setStretchFactor(1, 2)
+        marker_vsplit.setSizes([230, 340])
         self.marker_column.addWidget(marker_vsplit, 1)
         self.marker_column.addWidget(self.delta_marker_layout)
 
         ###############################################################
-        #  Statistics/analysis
+        #  Compact Sweep Summary (S11 / S21 / Analysis)
         ###############################################################
 
-        s11_control_box = QtWidgets.QGroupBox()
-        s11_control_box.setTitle("S11")
-        s11_control_layout = QtWidgets.QFormLayout()
-        s11_control_layout.setVerticalSpacing(0)
-        s11_control_box.setLayout(s11_control_layout)
+        summary_box = QtWidgets.QGroupBox("Sweep summary")
+        summary_layout = QtWidgets.QFormLayout(summary_box)
+        summary_layout.setContentsMargins(6, 4, 6, 4)
+        summary_layout.setVerticalSpacing(2)
+        summary_layout.setHorizontalSpacing(6)
 
         self.s11_min_swr_label = QtWidgets.QLabel()
-        s11_control_layout.addRow("Min VSWR:", self.s11_min_swr_label)
+        summary_layout.addRow("S11 min SWR:", self.s11_min_swr_label)
         self.s11_min_rl_label = QtWidgets.QLabel()
-        s11_control_layout.addRow("Return loss:", self.s11_min_rl_label)
-
-        self.marker_column.addWidget(s11_control_box)
-
-        s21_control_box = QtWidgets.QGroupBox()
-        s21_control_box.setTitle("S21")
-        s21_control_layout = QtWidgets.QFormLayout()
-        s21_control_layout.setVerticalSpacing(0)
-        s21_control_box.setLayout(s21_control_layout)
-
+        summary_layout.addRow("Return loss:", self.s11_min_rl_label)
         self.s21_min_gain_label = QtWidgets.QLabel()
-        s21_control_layout.addRow("Min gain:", self.s21_min_gain_label)
-
+        summary_layout.addRow("S21 min:", self.s21_min_gain_label)
         self.s21_max_gain_label = QtWidgets.QLabel()
-        s21_control_layout.addRow("Max gain:", self.s21_max_gain_label)
-
-        self.marker_column.addWidget(s21_control_box)
-
-        # self.marker_column.addStretch(1)
+        summary_layout.addRow("S21 max:", self.s21_max_gain_label)
 
         btn_show_analysis = QtWidgets.QPushButton("Analysis ...")
-        btn_show_analysis.setMinimumHeight(20)
+        btn_show_analysis.setFixedHeight(22)
         btn_show_analysis.clicked.connect(
             lambda: self.display_window("analysis")
         )
-        self.marker_column.addWidget(btn_show_analysis)
+        summary_layout.addRow(btn_show_analysis)
+        self.marker_column.addWidget(summary_box)
 
         ###############################################################
         # TDR
@@ -548,8 +539,8 @@ class NanoVNASaver(QWidget):
         bar.setFrameShape(QtWidgets.QFrame.Shape.StyledPanel)
         bar.setFixedHeight(38)
         lay = QtWidgets.QHBoxLayout(bar)
-        lay.setContentsMargins(6, 3, 6, 3)
-        lay.setSpacing(6)
+        lay.setContentsMargins(5, 3, 5, 3)
+        lay.setSpacing(4)
 
         self.tb_btn_controls = QtWidgets.QPushButton("☰ Controls")
         self.tb_btn_controls.setCheckable(True)
@@ -584,7 +575,7 @@ class NanoVNASaver(QWidget):
         self.tb_progress = QtWidgets.QProgressBar()
         self.tb_progress.setMaximum(100)
         self.tb_progress.setValue(0)
-        self.tb_progress.setFixedWidth(78)
+        self.tb_progress.setFixedWidth(56)
         self.tb_progress.setFixedHeight(14)
         self.tb_progress.setTextVisible(False)
 
@@ -592,7 +583,8 @@ class NanoVNASaver(QWidget):
         sep2.setFrameShape(QtWidgets.QFrame.Shape.VLine)
 
         self.tb_band_combo = QtWidgets.QComboBox()
-        self.tb_band_combo.setMinimumWidth(145)
+        self.tb_band_combo.setMinimumWidth(120)
+        self.tb_band_combo.setMaximumWidth(175)
         self.tb_band_combo.setToolTip("Active marker-band preset")
         self.tb_band_combo.currentTextChanged.connect(
             self._on_toolbar_band_changed
@@ -887,6 +879,8 @@ class NanoVNASaver(QWidget):
             s21 = self.data.s21[:]
 
         for m in self.markers:
+            if m.freq > 0:
+                m.findLocation(s11)
             m.resetLabels()
             m.updateLabels(s11, s21)
 

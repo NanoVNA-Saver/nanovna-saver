@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 class MarkerControl(Control):
     def __init__(self, app: "vna_app"):
-        super().__init__(app, "Markers & Bands")
+        super().__init__(app, "Markers && Bands")
 
         app_config = get_app_config()
         initial_count = max(0, int(app_config.chart.marker_count))
