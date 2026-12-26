@@ -158,6 +158,10 @@ class Marker(QtCore.QObject, Value):
         ###############################################################
 
         self.group_box = QtWidgets.QGroupBox(self.name)
+        self.group_box.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Ignored,
+            QtWidgets.QSizePolicy.Policy.Minimum,
+        )
         self.group_box.setMaximumWidth(340)
         box_layout = QtWidgets.QHBoxLayout(self.group_box)
 

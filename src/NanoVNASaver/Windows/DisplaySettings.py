@@ -547,7 +547,6 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         if len(self.app.markers) == 1:
             new_marker.isMouseControlledRadioButton.setChecked(True)
         self.app.marker_data_layout.addWidget(new_marker.get_data_layout())
-        self.app.marker_frame.adjustSize()
 
         new_marker.updated.connect(self.app.markerUpdated)
         self.btn_remove_marker.setDisabled(False)
@@ -572,7 +571,6 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         w.hide()
         w.setParent(None)
         w.deleteLater()
-        self.app.marker_frame.adjustSize()
 
         if self.app.markers and not any(
             m.isMouseControlledRadioButton.isChecked()

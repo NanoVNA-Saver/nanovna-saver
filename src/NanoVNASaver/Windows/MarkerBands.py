@@ -64,7 +64,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         outer.setSpacing(6)
         self._cards_layout = outer
         self.setSizePolicy(
-            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Ignored,
             QtWidgets.QSizePolicy.Policy.Minimum,
         )
 
@@ -103,7 +103,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         for st in stats_list:
             self._cards_layout.addWidget(self._build_band_card(st))
 
-        self.adjustSize()
+        self.updateGeometry()
 
     def _build_band_card(self, st: BandStats) -> QtWidgets.QFrame:
         card = QtWidgets.QFrame()

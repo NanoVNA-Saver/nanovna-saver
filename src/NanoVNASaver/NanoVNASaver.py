@@ -355,7 +355,7 @@ class NanoVNASaver(QWidget):
         self.marker_scroll = QWidget()
         self.marker_scroll.setLayout(self.marker_data_layout)
         self.marker_scroll.setSizePolicy(
-            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Ignored,
             QtWidgets.QSizePolicy.Policy.Minimum,
         )
         self.marker_scroll.setVisible(len(self.markers) > 0)
@@ -373,7 +373,7 @@ class NanoVNASaver(QWidget):
 
         summary_box = QtWidgets.QGroupBox("Sweep summary")
         summary_box.setSizePolicy(
-            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Ignored,
             QtWidgets.QSizePolicy.Policy.Minimum,
         )
         summary_layout = QtWidgets.QFormLayout(summary_box)
@@ -402,7 +402,6 @@ class NanoVNASaver(QWidget):
         data_v = QtWidgets.QVBoxLayout(self.data_content)
         data_v.setContentsMargins(0, 0, 4, 0)
         data_v.setSpacing(6)
-        data_v.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetMinimumSize)
         data_v.addWidget(self.band_stats_widget)
         data_v.addWidget(self.marker_scroll)
         data_v.addWidget(self.delta_marker_layout)
@@ -889,7 +888,8 @@ class NanoVNASaver(QWidget):
             self.marker_scroll.updateGeometry()
         if hasattr(self, "data_content"):
             self.data_content.updateGeometry()
-            self.data_content.adjustSize()
+            if self.data_content.layout() is not None:
+                self.data_content.layout().activate()
         if hasattr(self, "data_scroll") and len(self.markers) == 0:
             self.data_scroll.verticalScrollBar().setValue(0)
         if hasattr(self, "tb_btn_markers"):
