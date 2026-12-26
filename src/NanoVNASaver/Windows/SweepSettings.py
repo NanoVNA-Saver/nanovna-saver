@@ -113,7 +113,7 @@ class _CommaFriendlySpinBox(QtWidgets.QDoubleSpinBox):
 class FrequencySpinWidget(QtWidgets.QWidget):
     """Numeric frequency input paired with an explicit Hz/kHz/MHz/GHz unit picker."""
 
-    valueChanged = Signal(int)
+    valueChanged = Signal(object)
 
     def __init__(self, initial_hz: int = 100_000_000, parent=None):
         super().__init__(parent)
