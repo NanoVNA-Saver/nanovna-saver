@@ -55,7 +55,12 @@ from .Controls.MarkerControl import MarkerControl
 from .Controls.SerialControl import SerialControl
 from .Controls.SweepControl import SweepControl
 from .Defaults import APP_SETTINGS, AppSettings, get_app_config
-from .Formatting import format_frequency, format_gain, format_vswr
+from .Formatting import (
+    format_frequency,
+    format_frequency_short,
+    format_gain,
+    format_vswr,
+)
 from .Hardware.Hardware import Interface
 from .Hardware.VNA import VNA
 from .Marker.Bands import MarkerBandManager
@@ -141,27 +146,28 @@ class NanoVNASaver(QWidget):
 
         self.baseTitle = f"NanoVNA Saver {NanoVNASaver.version}"
         self.updateTitle()
-        layout = QtWidgets.QBoxLayout(
-            QtWidgets.QBoxLayout.Direction.LeftToRight
-        )
 
-        scrollarea = QtWidgets.QScrollArea()
         outer = QtWidgets.QVBoxLayout()
-        outer.addWidget(scrollarea)
+        outer.setContentsMargins(6, 4, 6, 6)
+        outer.setSpacing(6)
         self.setLayout(outer)
-        scrollarea.setWidgetResizable(True)
-        self.resize(app_config.gui.window_width, app_config.gui.window_height)
-        scrollarea.setSizePolicy(
-            QtWidgets.QSizePolicy.Policy.MinimumExpanding,
-            QtWidgets.QSizePolicy.Policy.MinimumExpanding,
+        self.resize(
+            min(app_config.gui.window_width, 1440),
+            min(app_config.gui.window_height, 900),
         )
+        self.setMinimumSize(860, 560)
         self.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.MinimumExpanding,
             QtWidgets.QSizePolicy.Policy.MinimumExpanding,
         )
-        widget = QWidget()
-        widget.setLayout(layout)
-        scrollarea.setWidget(widget)
+
+        self.top_toolbar = self._build_top_toolbar()
+        outer.addWidget(self.top_toolbar)
+
+        layout = QtWidgets.QHBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        outer.addLayout(layout, 1)
 
         self.charts = {
             "s11": {
@@ -237,27 +243,66 @@ class NanoVNASaver(QWidget):
             c.popout_requested.connect(self.popoutChart)
 
         self.charts_layout = QtWidgets.QGridLayout()
+        self.charts_layout.setContentsMargins(0, 0, 0, 0)
+        self.charts_layout.setSpacing(6)
+        self.chart_slots: dict[tuple[int, int], Chart] = {}
 
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Q"), self, self.close)
+        QtGui.QShortcut(
+            QtGui.QKeySequence("Ctrl+1"), self, self.toggle_left_panel
+        )
+        QtGui.QShortcut(
+            QtGui.QKeySequence("Ctrl+2"),
+            self,
+            self.marker_control.toggle_frame,
+        )
 
         ###############################################################
         #  Create main layout
         ###############################################################
 
-        left_column = QtWidgets.QVBoxLayout()
+        left_widget = QWidget()
+        left_column = QtWidgets.QVBoxLayout(left_widget)
+        left_column.setContentsMargins(0, 0, 4, 0)
+        left_column.setSpacing(6)
+
+        self.left_scroll = QtWidgets.QScrollArea()
+        self.left_scroll.setWidgetResizable(True)
+        self.left_scroll.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.left_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.left_scroll.setFixedWidth(266)
+        self.left_scroll.setWidget(left_widget)
+
+        show_left = self.settings.value("ShowLeftPanel", False, bool)
+        self.left_scroll.setVisible(show_left)
+        self.tb_btn_controls.setChecked(show_left)
+
         right_column = QtWidgets.QVBoxLayout()
+        right_column.setContentsMargins(0, 0, 0, 0)
         right_column.addLayout(self.charts_layout)
+
+        self.marker_frame.setMinimumWidth(315)
         self.marker_frame.setHidden(app_config.gui.markers_hidden)
+        self.tb_btn_data.setChecked(not app_config.gui.markers_hidden)
+
         chart_widget = QWidget()
         chart_widget.setLayout(right_column)
         self.splitter = QtWidgets.QSplitter()
         self.splitter.addWidget(self.marker_frame)
         self.splitter.addWidget(chart_widget)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
 
         self.splitter.restoreState(app_config.gui.splitter_sizes)
+        if not app_config.gui.markers_hidden:
+            sizes = self.splitter.sizes()
+            if len(sizes) == 2 and sizes[0] < 315:
+                self.splitter.setSizes([330, max(600, sum(sizes) - 330)])
 
-        layout.addLayout(left_column)
-        layout.addWidget(self.splitter, 2)
+        layout.addWidget(self.left_scroll)
+        layout.addWidget(self.splitter, 1)
 
         ###############################################################
         #  Windows
@@ -302,21 +347,27 @@ class NanoVNASaver(QWidget):
 
         scroll2 = QtWidgets.QScrollArea()
         scroll2.setWidgetResizable(True)
+        scroll2.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         scroll2.setVisible(True)
 
         widget2 = QWidget()
         widget2.setLayout(self.marker_data_layout)
         scroll2.setWidget(widget2)
-        self.marker_column.addWidget(scroll2)
 
         # init delta marker (but assume only one marker exists)
         self.delta_marker = DeltaMarker("Delta Marker 2 - Marker 1")
         self.delta_marker_layout = self.delta_marker.get_data_layout()
         self.delta_marker_layout.hide()
-        self.marker_column.addWidget(self.delta_marker_layout)
 
         self.band_stats_widget = BandStatsWidget(self)
-        self.marker_column.addWidget(self.band_stats_widget)
+
+        marker_vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        marker_vsplit.addWidget(scroll2)
+        marker_vsplit.addWidget(self.band_stats_widget)
+        marker_vsplit.setStretchFactor(0, 1)
+        marker_vsplit.setStretchFactor(1, 1)
+        self.marker_column.addWidget(marker_vsplit, 1)
+        self.marker_column.addWidget(self.delta_marker_layout)
 
         ###############################################################
         #  Statistics/analysis
@@ -464,7 +515,263 @@ class NanoVNASaver(QWidget):
         button_grid.addWidget(btn_about, 1, 1)
         left_column.addLayout(button_grid)
 
+        # Sync top toolbar with sweep, connection, and band profile state
+        self.serial_control.connected.connect(self._on_vna_connection_changed)
+        self.sweep_control.inputs["Start"].textChanged.connect(
+            self.update_toolbar_range
+        )
+        self.sweep_control.inputs["Stop"].textChanged.connect(
+            self.update_toolbar_range
+        )
+        self.sweep_control.input_segments.textChanged.connect(
+            self.update_toolbar_range
+        )
+        self.marker_bands.changed.connect(self._sync_toolbar_bands)
+        self._sync_toolbar_bands()
+        self.update_toolbar_range()
+        self._on_vna_connection_changed(False)
+
         logger.debug("Finished building interface")
+
+    # ------------------------------------------------------------------
+    # Top action toolbar & collapsible sidebars
+    # ------------------------------------------------------------------
+    def _build_top_toolbar(self) -> QtWidgets.QFrame:
+        bar = QtWidgets.QFrame()
+        bar.setFrameShape(QtWidgets.QFrame.Shape.StyledPanel)
+        bar.setFixedHeight(38)
+        lay = QtWidgets.QHBoxLayout(bar)
+        lay.setContentsMargins(6, 3, 6, 3)
+        lay.setSpacing(6)
+
+        self.tb_btn_controls = QtWidgets.QPushButton("☰ Controls")
+        self.tb_btn_controls.setCheckable(True)
+        self.tb_btn_controls.setToolTip("Show/hide left control panel (Ctrl+1)")
+        self.tb_btn_controls.clicked.connect(self.toggle_left_panel)
+
+        self.tb_btn_data = QtWidgets.QPushButton("◧ Data")
+        self.tb_btn_data.setCheckable(True)
+        self.tb_btn_data.setToolTip("Show/hide markers & band statistics panel (Ctrl+2)")
+        self.tb_btn_data.clicked.connect(self.marker_control.toggle_frame)
+
+        sep1 = QtWidgets.QFrame()
+        sep1.setFrameShape(QtWidgets.QFrame.Shape.VLine)
+
+        self.tb_btn_range = QtWidgets.QPushButton("Sweep range ...")
+        self.tb_btn_range.setToolTip("Open Sweep settings (presets & custom range)")
+        self.tb_btn_range.clicked.connect(
+            lambda: self.display_window("sweep_settings")
+        )
+
+        self.tb_btn_sweep = QtWidgets.QPushButton("▶ Sweep")
+        self.tb_btn_sweep.setEnabled(False)
+        self.tb_btn_sweep.setStyleSheet(
+            "QPushButton:enabled { font-weight: 600; padding: 3px 10px; }"
+        )
+        self.tb_btn_sweep.clicked.connect(self.sweep_start)
+
+        self.tb_btn_stop = QtWidgets.QPushButton("■ Stop")
+        self.tb_btn_stop.setDisabled(True)
+        self.tb_btn_stop.clicked.connect(self.worker.quit)
+
+        self.tb_progress = QtWidgets.QProgressBar()
+        self.tb_progress.setMaximum(100)
+        self.tb_progress.setValue(0)
+        self.tb_progress.setFixedWidth(78)
+        self.tb_progress.setFixedHeight(14)
+        self.tb_progress.setTextVisible(False)
+
+        sep2 = QtWidgets.QFrame()
+        sep2.setFrameShape(QtWidgets.QFrame.Shape.VLine)
+
+        self.tb_band_combo = QtWidgets.QComboBox()
+        self.tb_band_combo.setMinimumWidth(145)
+        self.tb_band_combo.setToolTip("Active marker-band preset")
+        self.tb_band_combo.currentTextChanged.connect(
+            self._on_toolbar_band_changed
+        )
+
+        self.tb_btn_bands = QtWidgets.QPushButton("Bands...")
+        self.tb_btn_bands.setToolTip("Configure marker bands & channel presets")
+        self.tb_btn_bands.clicked.connect(
+            lambda: self.display_window("marker_bands")
+        )
+
+        btn_cal = QtWidgets.QPushButton("Cal")
+        btn_cal.setToolTip("Calibration")
+        btn_cal.clicked.connect(lambda: self.display_window("calibration"))
+
+        btn_disp = QtWidgets.QPushButton("Display")
+        btn_disp.setToolTip("Display & chart layout setup")
+        btn_disp.clicked.connect(lambda: self.display_window("setup"))
+
+        btn_files = QtWidgets.QPushButton("Files")
+        btn_files.setToolTip("Save / Load Touchstone files")
+        btn_files.clicked.connect(lambda: self.display_window("file"))
+
+        self.tb_btn_conn = QtWidgets.QPushButton("○ Connect")
+        self.tb_btn_conn.setToolTip("Connect / disconnect VNA")
+        self.tb_btn_conn.clicked.connect(self._toggle_vna_connection)
+
+        for w in (
+            self.tb_btn_controls,
+            self.tb_btn_data,
+            sep1,
+            self.tb_btn_range,
+            self.tb_btn_sweep,
+            self.tb_btn_stop,
+            self.tb_progress,
+            sep2,
+            self.tb_band_combo,
+            self.tb_btn_bands,
+        ):
+            lay.addWidget(w)
+
+        lay.addStretch(1)
+
+        for w in (btn_cal, btn_disp, btn_files, self.tb_btn_conn):
+            lay.addWidget(w)
+
+        return bar
+
+    def toggle_left_panel(self) -> None:
+        show = not self.left_scroll.isVisible()
+        self.left_scroll.setVisible(show)
+        self.tb_btn_controls.setChecked(show)
+        self.settings.setValue("ShowLeftPanel", show)
+
+    def _sync_toolbar_bands(self) -> None:
+        mgr = self.marker_bands
+        self.tb_band_combo.blockSignals(True)
+        self.tb_band_combo.clear()
+        names = mgr.profile_names()
+        if mgr.active_profile not in names:
+            names.append(mgr.active_profile)
+        self.tb_band_combo.addItems(names)
+        idx = self.tb_band_combo.findText(mgr.active_profile)
+        if idx >= 0:
+            self.tb_band_combo.setCurrentIndex(idx)
+        self.tb_band_combo.blockSignals(False)
+
+    def _on_toolbar_band_changed(self, name: str) -> None:
+        if name and name != self.marker_bands.active_profile:
+            self.marker_bands.load_profile(name)
+
+    def update_toolbar_range(self) -> None:
+        start = self.sweep_control.get_start()
+        stop = self.sweep_control.get_end()
+        segs = max(1, self.sweep_control.get_segments())
+        pts = int(getattr(self.vna, "datapoints", 101) or 101) * segs
+        if start > 0 and stop > start:
+            self.tb_btn_range.setText(
+                f"{format_frequency_short(start)} – {format_frequency_short(stop)} · {pts} pts"
+            )
+        else:
+            self.tb_btn_range.setText("Sweep range ...")
+
+    def _on_vna_connection_changed(self, connected: bool) -> None:
+        self.tb_btn_sweep.setEnabled(connected)
+        if connected:
+            name = getattr(self.vna, "name", "VNA")
+            self.tb_btn_conn.setText(f"● {name}")
+            self.tb_btn_conn.setStyleSheet(
+                "QPushButton { color: #4ade80; font-weight: 600; padding: 3px 8px; }"
+            )
+        else:
+            self.tb_btn_conn.setText("○ Connect")
+            self.tb_btn_conn.setStyleSheet("")
+        self.update_toolbar_range()
+
+    def _toggle_vna_connection(self) -> None:
+        if self.serial_control.is_vna_connected():
+            self.serial_control.disconnect_device()
+        else:
+            self.serial_control.rescan_serial_port()
+            self.serial_control.connect_device()
+
+    # ------------------------------------------------------------------
+    # Adaptive chart grid (1 -> full, 2 -> 1x2, 3 -> 2 top + 1 full bottom, 4 -> 2x2)
+    # ------------------------------------------------------------------
+    def set_chart_slot(self, x: int, y: int, chart: Chart | None) -> None:
+        old = self.chart_slots.pop((x, y), None)
+        if old is not None and old not in self.chart_slots.values():
+            self.charts_layout.removeWidget(old)
+            old.hide()
+        if chart is not None:
+            if chart in self.chart_slots.values():
+                logger.debug("%s is already shown, duplicating.", chart.name)
+                chart = self.copyChart(chart)
+            self.chart_slots[(x, y)] = chart
+        self.relayout_charts()
+
+    def relayout_charts(self) -> None:
+        while self.charts_layout.count():
+            item = self.charts_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.hide()
+
+        for r in range(3):
+            self.charts_layout.setRowStretch(r, 0)
+        for c in range(6):
+            self.charts_layout.setColumnStretch(c, 0)
+
+        order = ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2))
+        active = [self.chart_slots[k] for k in order if k in self.chart_slots]
+        n = len(active)
+        if n == 0:
+            return
+
+        if n == 1:
+            self.charts_layout.addWidget(active[0], 0, 0, 2, 2)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            self.charts_layout.setColumnStretch(0, 1)
+            self.charts_layout.setColumnStretch(1, 1)
+        elif n == 2:
+            self.charts_layout.addWidget(active[0], 0, 0, 2, 1)
+            self.charts_layout.addWidget(active[1], 0, 1, 2, 1)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            self.charts_layout.setColumnStretch(0, 1)
+            self.charts_layout.setColumnStretch(1, 1)
+        elif n == 3:
+            self.charts_layout.addWidget(active[0], 0, 0, 1, 1)
+            self.charts_layout.addWidget(active[1], 0, 1, 1, 1)
+            self.charts_layout.addWidget(active[2], 1, 0, 1, 2)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            self.charts_layout.setColumnStretch(0, 1)
+            self.charts_layout.setColumnStretch(1, 1)
+        elif n == 4:
+            self.charts_layout.addWidget(active[0], 0, 0, 1, 1)
+            self.charts_layout.addWidget(active[1], 0, 1, 1, 1)
+            self.charts_layout.addWidget(active[2], 1, 0, 1, 1)
+            self.charts_layout.addWidget(active[3], 1, 1, 1, 1)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            self.charts_layout.setColumnStretch(0, 1)
+            self.charts_layout.setColumnStretch(1, 1)
+        elif n == 5:
+            self.charts_layout.addWidget(active[0], 0, 0, 1, 2)
+            self.charts_layout.addWidget(active[1], 0, 2, 1, 2)
+            self.charts_layout.addWidget(active[2], 0, 4, 1, 2)
+            self.charts_layout.addWidget(active[3], 1, 0, 1, 3)
+            self.charts_layout.addWidget(active[4], 1, 3, 1, 3)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            for col in range(6):
+                self.charts_layout.setColumnStretch(col, 1)
+        else:
+            for idx, ch in enumerate(active[:6]):
+                self.charts_layout.addWidget(ch, idx // 3, idx % 3, 1, 1)
+            self.charts_layout.setRowStretch(0, 1)
+            self.charts_layout.setRowStretch(1, 1)
+            for col in range(3):
+                self.charts_layout.setColumnStretch(col, 1)
+
+        for ch in active:
+            ch.show()
 
     def auto_connect(
         self,
@@ -473,9 +780,13 @@ class NanoVNASaver(QWidget):
             self.serial_control.connect_device()
 
     def _sweep_control(self, start: bool = True) -> None:
-        self.sweep_control.progress_bar.setValue(0 if start else 100)
+        val = 0 if start else 100
+        self.sweep_control.progress_bar.setValue(val)
+        self.tb_progress.setValue(val)
         self.sweep_control.btn_start.setDisabled(start)
+        self.tb_btn_sweep.setDisabled(start)
         self.sweep_control.btn_stop.setDisabled(not start)
+        self.tb_btn_stop.setDisabled(not start)
         self.sweep_control.toggle_settings(start)
 
     def sweep_start(self):
@@ -563,7 +874,9 @@ class NanoVNASaver(QWidget):
         for c in self.combinedCharts:
             c.setCombinedData(s11, s21)
 
-        self.sweep_control.progress_bar.setValue(int(self.worker.percentage))
+        pct = int(self.worker.percentage)
+        self.sweep_control.progress_bar.setValue(pct)
+        self.tb_progress.setValue(pct)
         self.windows["tdr"].updateTDR()
         self.band_stats_widget.update_stats(s11)
 
@@ -649,7 +962,7 @@ class NanoVNASaver(QWidget):
         self.btnResetReference.setDisabled(True)
 
     def sizeHint(self) -> QtCore.QSize:
-        return QtCore.QSize(1100, 950)
+        return QtCore.QSize(1240, 760)
 
     def display_window(self, name):
         self.windows[name].show()

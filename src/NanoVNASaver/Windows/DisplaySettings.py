@@ -408,18 +408,7 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
             if c.name == chart:
                 found = c
         self.app.settings.setValue(f"Chart{x}{y}", chart)
-        old_widget = self.app.charts_layout.itemAtPosition(x, y)
-        if old_widget is not None:
-            w = old_widget.widget()
-            self.app.charts_layout.removeWidget(w)
-            w.hide()
-        if found is not None:
-            if self.app.charts_layout.indexOf(found) > -1:
-                logger.debug("%s is already shown, duplicating.", found.name)
-                found = self.app.copyChart(found)
-            self.app.charts_layout.addWidget(found, x, y)
-            if found.isHidden():
-                found.show()
+        self.app.set_chart_slot(x, y, found)
 
     def changeReturnLoss(self) -> None:
         state = self.returnloss_is_positive.isChecked()

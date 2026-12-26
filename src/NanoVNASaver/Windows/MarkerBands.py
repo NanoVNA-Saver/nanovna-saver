@@ -70,6 +70,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
 
         scroll = QtWidgets.QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         scroll.setWidget(self._container)
         scroll.setMinimumHeight(140)

@@ -708,6 +708,8 @@ class SweepSettingsWindow(QtWidgets.QWidget):
         self.app.sweep_control.inputs["Stop"].setText(format_frequency_sweep(stop))
         self.app.sweep_control.update_center_span()
         self.app.sweep_control.update_step_size()
+        if hasattr(self.app, "update_toolbar_range"):
+            self.app.update_toolbar_range()
 
         self.hide()
         if start_sweep and self._is_vna_connected():

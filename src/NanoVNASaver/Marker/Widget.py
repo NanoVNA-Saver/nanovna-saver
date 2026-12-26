@@ -182,8 +182,12 @@ class Marker(QtCore.QObject, Value):
         # line only if more then 3 selected
         self.left_form = QtWidgets.QFormLayout()
         self.left_form.setVerticalSpacing(0)
+        self.left_form.setHorizontalSpacing(6)
         self.right_form = QtWidgets.QFormLayout()
         self.right_form.setVerticalSpacing(0)
+        self.right_form.setHorizontalSpacing(6)
+        box_layout.setContentsMargins(6, 4, 6, 4)
+        box_layout.setSpacing(6)
         box_layout.addLayout(self.left_form)
         box_layout.addWidget(line)
         box_layout.addLayout(self.right_form)
@@ -206,10 +210,9 @@ class Marker(QtCore.QObject, Value):
         self.qsettings.setValue(f"Marker{self.index}Color", self.color)
 
     def setScale(self, scale):
-        self.group_box.setMaximumWidth(int(340 * scale))
-        self.label["actualfreq"].setMinimumWidth(int(100 * scale))
-        self.label["actualfreq"].setMinimumWidth(int(100 * scale))
-        self.label["returnloss"].setMinimumWidth(int(80 * scale))
+        self.group_box.setMaximumWidth(int(520 * scale))
+        self.label["actualfreq"].setMinimumWidth(int(88 * scale))
+        self.label["returnloss"].setMinimumWidth(int(68 * scale))
         if self.colored_text:
             self.group_box.setStyleSheet(
                 f"QGroupBox {{ color: {self.color.name()}; "

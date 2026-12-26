@@ -126,6 +126,8 @@ class MarkerControl(Control):
             app_config = get_app_config()
             app_config.gui.markers_hidden = not hidden
             self.app.marker_frame.setHidden(app_config.gui.markers_hidden)
+            if hasattr(self.app, "tb_btn_data"):
+                self.app.tb_btn_data.setChecked(not app_config.gui.markers_hidden)
             self.showMarkerButton.setText()
             self.showMarkerButton.repaint()
 
