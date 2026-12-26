@@ -60,21 +60,13 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         self._last_s11: list[Datapoint] = []
 
         outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(6, 8, 6, 6)
+        outer.setContentsMargins(6, 6, 6, 6)
         outer.setSpacing(6)
-
-        self._container = QtWidgets.QWidget()
-        self._cards_layout = QtWidgets.QVBoxLayout(self._container)
-        self._cards_layout.setContentsMargins(0, 0, 0, 0)
-        self._cards_layout.setSpacing(6)
-
-        scroll = QtWidgets.QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        scroll.setWidget(self._container)
-        scroll.setMinimumHeight(140)
-        outer.addWidget(scroll)
+        self._cards_layout = outer
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Maximum,
+        )
 
         self.app.marker_bands.changed.connect(self.refresh)
         self.refresh()
@@ -111,7 +103,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         for st in stats_list:
             self._cards_layout.addWidget(self._build_band_card(st))
 
-        self._cards_layout.addStretch(1)
+        self.adjustSize()
 
     def _build_band_card(self, st: BandStats) -> QtWidgets.QFrame:
         card = QtWidgets.QFrame()

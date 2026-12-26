@@ -347,21 +347,18 @@ class NanoVNASaver(QWidget):
 
         self.marker_data_layout = QtWidgets.QVBoxLayout()
         self.marker_data_layout.setContentsMargins(0, 0, 0, 0)
+        self.marker_data_layout.setSpacing(4)
 
         for m in self.markers:
             self.marker_data_layout.addWidget(m.get_data_layout())
 
-        self.marker_scroll = QtWidgets.QScrollArea()
-        self.marker_scroll.setWidgetResizable(True)
-        self.marker_scroll.setHorizontalScrollBarPolicy(
-            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        self.marker_scroll = QWidget()
+        self.marker_scroll.setLayout(self.marker_data_layout)
+        self.marker_scroll.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Maximum,
         )
-        self.marker_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self.marker_scroll.setVisible(len(self.markers) > 0)
-
-        widget2 = QWidget()
-        widget2.setLayout(self.marker_data_layout)
-        self.marker_scroll.setWidget(widget2)
 
         # init delta marker (but assume only one marker exists)
         self.delta_marker = DeltaMarker("Delta Marker 2 - Marker 1")
@@ -370,20 +367,15 @@ class NanoVNASaver(QWidget):
 
         self.band_stats_widget = BandStatsWidget(self)
 
-        marker_vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
-        marker_vsplit.addWidget(self.marker_scroll)
-        marker_vsplit.addWidget(self.band_stats_widget)
-        marker_vsplit.setStretchFactor(0, 1)
-        marker_vsplit.setStretchFactor(1, 2)
-        marker_vsplit.setSizes([230, 340])
-        self.marker_column.addWidget(marker_vsplit, 1)
-        self.marker_column.addWidget(self.delta_marker_layout)
-
         ###############################################################
         #  Compact Sweep Summary (S11 / S21 / Analysis)
         ###############################################################
 
         summary_box = QtWidgets.QGroupBox("Sweep summary")
+        summary_box.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Maximum,
+        )
         summary_layout = QtWidgets.QFormLayout(summary_box)
         summary_layout.setContentsMargins(6, 4, 6, 4)
         summary_layout.setVerticalSpacing(2)
@@ -404,7 +396,26 @@ class NanoVNASaver(QWidget):
             lambda: self.display_window("analysis")
         )
         summary_layout.addRow(btn_show_analysis)
-        self.marker_column.addWidget(summary_box)
+
+        # Single unified scrollable Data column — zero nested scrollbars, zero wasted gaps
+        data_content = QWidget()
+        data_v = QtWidgets.QVBoxLayout(data_content)
+        data_v.setContentsMargins(0, 0, 4, 0)
+        data_v.setSpacing(6)
+        data_v.addWidget(self.band_stats_widget)
+        data_v.addWidget(self.marker_scroll)
+        data_v.addWidget(self.delta_marker_layout)
+        data_v.addWidget(summary_box)
+        data_v.addStretch(1)
+
+        data_scroll = QtWidgets.QScrollArea()
+        data_scroll.setWidgetResizable(True)
+        data_scroll.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        data_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        data_scroll.setWidget(data_content)
+        self.marker_column.addWidget(data_scroll, 1)
 
         ###############################################################
         # TDR
@@ -525,6 +536,17 @@ class NanoVNASaver(QWidget):
         )
         self.marker_bands.changed.connect(self._sync_toolbar_bands)
         self._sync_toolbar_bands()
+        # Restore active marker profile (names, colors, frequencies) on startup
+        if (
+            self.marker_profiles.active_profile != "Custom"
+            and self.marker_profiles.get_profile(
+                self.marker_profiles.active_profile
+            )
+            is not None
+        ):
+            self.windows["markers"].apply_profile(
+                self.marker_profiles.active_profile
+            )
         self.sync_marker_panel_visibility()
         self.update_toolbar_range()
         self._on_vna_connection_changed(False)
