@@ -91,12 +91,7 @@ class MarkerControl(Control):
         self.marker_profile_combo.blockSignals(False)
 
     def _on_marker_profile_changed(self, name: str):
-        if (
-            name
-            and name != "Custom"
-            and name != self.app.marker_profiles.active_profile
-            and "markers" in self.app.windows
-        ):
+        if name and name != "Custom" and "markers" in self.app.windows:
             self.app.windows["markers"].apply_profile(name)
 
     def sync_band_profiles(self):

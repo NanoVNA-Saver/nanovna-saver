@@ -65,7 +65,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         self._cards_layout = outer
         self.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.Expanding,
-            QtWidgets.QSizePolicy.Policy.Maximum,
+            QtWidgets.QSizePolicy.Policy.Minimum,
         )
 
         self.app.marker_bands.changed.connect(self.refresh)

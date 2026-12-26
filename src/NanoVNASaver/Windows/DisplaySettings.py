@@ -567,9 +567,11 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
             removed.updated.disconnect(self.app.markerUpdated)
         except (TypeError, RuntimeError):
             pass
-        self.app.marker_data_layout.removeWidget(removed.get_data_layout())
-        removed.get_data_layout().hide()
-        removed.get_data_layout().deleteLater()
+        w = removed.get_data_layout()
+        self.app.marker_data_layout.removeWidget(w)
+        w.hide()
+        w.setParent(None)
+        w.deleteLater()
         self.app.marker_frame.adjustSize()
 
         if self.app.markers and not any(

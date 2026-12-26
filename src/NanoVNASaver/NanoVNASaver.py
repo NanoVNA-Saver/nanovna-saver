@@ -356,7 +356,7 @@ class NanoVNASaver(QWidget):
         self.marker_scroll.setLayout(self.marker_data_layout)
         self.marker_scroll.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.Expanding,
-            QtWidgets.QSizePolicy.Policy.Maximum,
+            QtWidgets.QSizePolicy.Policy.Minimum,
         )
         self.marker_scroll.setVisible(len(self.markers) > 0)
 
@@ -374,7 +374,7 @@ class NanoVNASaver(QWidget):
         summary_box = QtWidgets.QGroupBox("Sweep summary")
         summary_box.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.Expanding,
-            QtWidgets.QSizePolicy.Policy.Maximum,
+            QtWidgets.QSizePolicy.Policy.Minimum,
         )
         summary_layout = QtWidgets.QFormLayout(summary_box)
         summary_layout.setContentsMargins(6, 4, 6, 4)
@@ -398,24 +398,25 @@ class NanoVNASaver(QWidget):
         summary_layout.addRow(btn_show_analysis)
 
         # Single unified scrollable Data column — zero nested scrollbars, zero wasted gaps
-        data_content = QWidget()
-        data_v = QtWidgets.QVBoxLayout(data_content)
+        self.data_content = QWidget()
+        data_v = QtWidgets.QVBoxLayout(self.data_content)
         data_v.setContentsMargins(0, 0, 4, 0)
         data_v.setSpacing(6)
+        data_v.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetMinimumSize)
         data_v.addWidget(self.band_stats_widget)
         data_v.addWidget(self.marker_scroll)
         data_v.addWidget(self.delta_marker_layout)
         data_v.addWidget(summary_box)
         data_v.addStretch(1)
 
-        data_scroll = QtWidgets.QScrollArea()
-        data_scroll.setWidgetResizable(True)
-        data_scroll.setHorizontalScrollBarPolicy(
+        self.data_scroll = QtWidgets.QScrollArea()
+        self.data_scroll.setWidgetResizable(True)
+        self.data_scroll.setHorizontalScrollBarPolicy(
             QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
-        data_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        data_scroll.setWidget(data_content)
-        self.marker_column.addWidget(data_scroll, 1)
+        self.data_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.data_scroll.setWidget(self.data_content)
+        self.marker_column.addWidget(self.data_scroll, 1)
 
         ###############################################################
         # TDR
@@ -885,6 +886,12 @@ class NanoVNASaver(QWidget):
     def sync_marker_panel_visibility(self) -> None:
         if hasattr(self, "marker_scroll"):
             self.marker_scroll.setVisible(len(self.markers) > 0)
+            self.marker_scroll.updateGeometry()
+        if hasattr(self, "data_content"):
+            self.data_content.updateGeometry()
+            self.data_content.adjustSize()
+        if hasattr(self, "data_scroll") and len(self.markers) == 0:
+            self.data_scroll.verticalScrollBar().setValue(0)
         if hasattr(self, "tb_btn_markers"):
             n = len(self.markers)
             self.tb_btn_markers.setText(f"Markers ({n})...")
