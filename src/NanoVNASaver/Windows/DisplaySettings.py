@@ -50,25 +50,35 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
 
         QShortcut(QtCore.Qt.Key.Key_Escape, self, self.hide)
 
-        layout = QtWidgets.QHBoxLayout()
-        make_scrollable(self, layout)
+        root_layout = QtWidgets.QVBoxLayout()
+        root_layout.setContentsMargins(8, 8, 8, 8)
+        root_layout.setSpacing(8)
+        make_scrollable(self, root_layout)
+
+        columns_layout = QtWidgets.QHBoxLayout()
+        columns_layout.setSpacing(10)
 
         left_layout = QtWidgets.QVBoxLayout()
-        layout.addLayout(left_layout)
+        left_layout.setSpacing(8)
+        columns_layout.addLayout(left_layout, 3)
 
-        display_options_box = QtWidgets.QGroupBox("Options")
+        display_options_box = QtWidgets.QGroupBox("Chart & trace options")
         display_options_layout = QtWidgets.QFormLayout(display_options_box)
+        display_options_layout.setVerticalSpacing(5)
+        display_options_layout.setHorizontalSpacing(10)
 
         self.returnloss_group = QtWidgets.QButtonGroup()
-        self.returnloss_is_negative = QtWidgets.QRadioButton("Negative")
-        self.returnloss_is_positive = QtWidgets.QRadioButton("Positive")
+        self.returnloss_is_negative = QtWidgets.QRadioButton("Negative (dB)")
+        self.returnloss_is_positive = QtWidgets.QRadioButton("Positive (dB)")
         self.returnloss_group.addButton(self.returnloss_is_positive)
         self.returnloss_group.addButton(self.returnloss_is_negative)
 
-        display_options_layout.addRow(
-            "Return loss is:", self.returnloss_is_negative
-        )
-        display_options_layout.addRow("", self.returnloss_is_positive)
+        rl_row = QtWidgets.QHBoxLayout()
+        rl_row.setSpacing(12)
+        rl_row.addWidget(self.returnloss_is_negative)
+        rl_row.addWidget(self.returnloss_is_positive)
+        rl_row.addStretch(1)
+        display_options_layout.addRow("Return loss:", rl_row)
 
         app_config = get_app_config()
         self.returnloss_is_positive.setChecked(
@@ -81,22 +91,23 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         self.returnloss_is_positive.toggled.connect(self.changeReturnLoss)
         self.changeReturnLoss()
 
-        self.show_lines_option = QtWidgets.QCheckBox("Show lines")
-        show_lines_label = QtWidgets.QLabel(
-            "Displays a thin line between data points"
-        )
+        self.show_lines_option = QtWidgets.QCheckBox("Show lines between points")
         self.show_lines_option.stateChanged.connect(self.changeShowLines)
-        display_options_layout.addRow(self.show_lines_option, show_lines_label)
 
-        self.dark_mode_option = QtWidgets.QCheckBox("Dark mode")
-        dark_mode_label = QtWidgets.QLabel("Black background with white text")
+        self.dark_mode_option = QtWidgets.QCheckBox("Dark chart background")
         self.dark_mode_option.stateChanged.connect(self.changeDarkMode)
-        display_options_layout.addRow(self.dark_mode_option, dark_mode_label)
+
+        style_checks = QtWidgets.QHBoxLayout()
+        style_checks.setSpacing(12)
+        style_checks.addWidget(self.show_lines_option)
+        style_checks.addWidget(self.dark_mode_option)
+        style_checks.addStretch(1)
+        display_options_layout.addRow(style_checks)
 
         self.trace_colors(display_options_layout)
 
         self.pointSizeInput = QtWidgets.QSpinBox()
-        self.pointSizeInput.setMinimumHeight(20)
+        self.pointSizeInput.setMinimumHeight(22)
         pointsize = app_config.chart.point_size
         self.pointSizeInput.setValue(pointsize)
         self.changePointSize(pointsize)
@@ -105,10 +116,10 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         self.pointSizeInput.setSuffix(" px")
         self.pointSizeInput.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
         self.pointSizeInput.valueChanged.connect(self.changePointSize)
-        display_options_layout.addRow("Point size", self.pointSizeInput)
+        display_options_layout.addRow("Point size:", self.pointSizeInput)
 
         self.lineThicknessInput = QtWidgets.QSpinBox()
-        self.lineThicknessInput.setMinimumHeight(20)
+        self.lineThicknessInput.setMinimumHeight(22)
         linethickness = app_config.chart.line_thickness
         self.lineThicknessInput.setValue(linethickness)
         self.changeLineThickness(linethickness)
@@ -117,10 +128,10 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         self.lineThicknessInput.setSuffix(" px")
         self.lineThicknessInput.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
         self.lineThicknessInput.valueChanged.connect(self.changeLineThickness)
-        display_options_layout.addRow("Line thickness", self.lineThicknessInput)
+        display_options_layout.addRow("Line thickness:", self.lineThicknessInput)
 
         self.markerSizeInput = QtWidgets.QSpinBox()
-        self.markerSizeInput.setMinimumHeight(20)
+        self.markerSizeInput.setMinimumHeight(22)
         markersize = app_config.chart.marker_size
         self.markerSizeInput.setValue(markersize)
         self.markerSizeInput.setMinimum(4)
@@ -129,40 +140,41 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         self.markerSizeInput.setSuffix(" px")
         self.markerSizeInput.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
         self.markerSizeInput.valueChanged.connect(self.changeMarkerSize)
-        display_options_layout.addRow("Marker size", self.markerSizeInput)
+        display_options_layout.addRow("Marker size:", self.markerSizeInput)
 
-        self.show_marker_number_option = QtWidgets.QCheckBox(
-            "Show marker numbers"
-        )
-        show_marker_number_label = QtWidgets.QLabel(
+        self.show_marker_number_option = QtWidgets.QCheckBox("Marker numbers")
+        self.show_marker_number_option.setToolTip(
             "Displays the marker number next to the marker"
         )
         self.show_marker_number_option.stateChanged.connect(
             self.changeShowMarkerNumber
         )
-        display_options_layout.addRow(
-            self.show_marker_number_option, show_marker_number_label
-        )
 
         self.filled_marker_option = QtWidgets.QCheckBox("Filled markers")
-        filled_marker_label = QtWidgets.QLabel(
+        self.filled_marker_option.setToolTip(
             "Shows the marker as a filled triangle"
         )
         self.filled_marker_option.stateChanged.connect(self.changeFilledMarkers)
-        display_options_layout.addRow(
-            self.filled_marker_option, filled_marker_label
-        )
+
+        m_checks = QtWidgets.QHBoxLayout()
+        m_checks.setSpacing(12)
+        m_checks.addWidget(self.show_marker_number_option)
+        m_checks.addWidget(self.filled_marker_option)
+        m_checks.addStretch(1)
+        display_options_layout.addRow("Markers:", m_checks)
 
         self.marker_tip_group = QtWidgets.QButtonGroup()
-        self.marker_at_center = QtWidgets.QRadioButton(
-            "At the center of the marker"
-        )
-        self.marker_at_tip = QtWidgets.QRadioButton("At the tip of the marker")
+        self.marker_at_center = QtWidgets.QRadioButton("Center")
+        self.marker_at_tip = QtWidgets.QRadioButton("Tip")
         self.marker_tip_group.addButton(self.marker_at_center)
         self.marker_tip_group.addButton(self.marker_at_tip)
 
-        display_options_layout.addRow("Data point is:", self.marker_at_center)
-        display_options_layout.addRow("", self.marker_at_tip)
+        tip_row = QtWidgets.QHBoxLayout()
+        tip_row.setSpacing(12)
+        tip_row.addWidget(self.marker_at_center)
+        tip_row.addWidget(self.marker_at_tip)
+        tip_row.addStretch(1)
+        display_options_layout.addRow("Data point at:", tip_row)
 
         self.marker_at_tip.setChecked(app_config.chart.marker_at_tip)
         self.marker_at_center.setChecked(not app_config.chart.marker_at_tip)
@@ -172,6 +184,7 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
 
         color_options_box = QtWidgets.QGroupBox("Chart colors")
         color_options_layout = QtWidgets.QFormLayout(color_options_box)
+        color_options_layout.setVerticalSpacing(5)
 
         self.use_custom_colors = QtWidgets.QCheckBox("Use custom chart colors")
         self.use_custom_colors.stateChanged.connect(self.updateCharts)
@@ -180,7 +193,8 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         self.custom_colors(color_options_layout)
 
         right_layout = QtWidgets.QVBoxLayout()
-        layout.addLayout(right_layout)
+        right_layout.setSpacing(8)
+        columns_layout.addLayout(right_layout, 2)
 
         font_options_box = QtWidgets.QGroupBox("Font")
         font_options_layout = QtWidgets.QFormLayout(font_options_box)
@@ -319,8 +333,10 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
             self.dark_mode_option.setChecked(False)
             self.use_custom_colors.setChecked(True)
 
+        root_layout.addWidget(charts_box)
+        root_layout.addLayout(columns_layout, 1)
+
         left_layout.addWidget(display_options_box)
-        left_layout.addWidget(charts_box)
         left_layout.addWidget(markers_box)
         left_layout.addStretch(1)
 
@@ -329,6 +345,14 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
         right_layout.addWidget(bands_box)
         right_layout.addWidget(vswr_marker_box)
         right_layout.addStretch(1)
+
+        close_row = QtWidgets.QHBoxLayout()
+        close_row.addStretch(1)
+        btn_close = QtWidgets.QPushButton("Close")
+        btn_close.setFixedWidth(90)
+        btn_close.clicked.connect(self.hide)
+        close_row.addWidget(btn_close)
+        root_layout.addLayout(close_row)
         self.update()
 
     def _chart_selection(self, charts_layout, selections) -> None:
