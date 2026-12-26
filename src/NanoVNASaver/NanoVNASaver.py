@@ -65,6 +65,7 @@ from .Hardware.Hardware import Interface
 from .Hardware.VNA import VNA
 from .Marker.Bands import MarkerBandManager
 from .Marker.Delta import DeltaMarker
+from .Marker.Profiles import MarkerProfileManager
 from .Marker.Widget import Marker
 from .RFTools import corr_att_data
 from .Settings.Bands import BandsModel
@@ -82,6 +83,7 @@ from .Windows import (
     TDRWindow,
 )
 from .Windows.MarkerBands import BandStatsWidget, MarkerBandsWindow
+from .Windows.StandaloneMarkers import StandaloneMarkersWindow
 from .Windows.ui import get_window_icon
 
 logger = logging.getLogger(__name__)
@@ -126,6 +128,9 @@ class NanoVNASaver(QWidget):
 
         self.calibration: Calibration = Calibration()
         self.marker_bands: MarkerBandManager = MarkerBandManager(self.settings)
+        self.marker_profiles: MarkerProfileManager = MarkerProfileManager(
+            self.settings
+        )
         self.sweep_control = SweepControl(self)
         self.marker_control = MarkerControl(self)
         self.serial_control = SerialControl(self)
@@ -315,6 +320,7 @@ class NanoVNASaver(QWidget):
             "device_settings": DeviceSettingsWindow(self),
             "file": FilesWindow(self),
             "marker_bands": MarkerBandsWindow(self),
+            "markers": StandaloneMarkersWindow(self),
             "sweep_settings": SweepSettingsWindow(self),
             "setup": DisplaySettingsWindow(self),
             "tdr": TDRWindow(self),
@@ -597,6 +603,14 @@ class NanoVNASaver(QWidget):
             lambda: self.display_window("marker_bands")
         )
 
+        self.tb_btn_markers = QtWidgets.QPushButton("Markers...")
+        self.tb_btn_markers.setToolTip(
+            "Configure standalone markers (M1..MN) & marker profiles"
+        )
+        self.tb_btn_markers.clicked.connect(
+            lambda: self.display_window("markers")
+        )
+
         btn_cal = QtWidgets.QPushButton("Cal")
         btn_cal.setToolTip("Calibration")
         btn_cal.clicked.connect(lambda: self.display_window("calibration"))
@@ -624,6 +638,7 @@ class NanoVNASaver(QWidget):
             sep2,
             self.tb_band_combo,
             self.tb_btn_bands,
+            self.tb_btn_markers,
         ):
             lay.addWidget(w)
 
@@ -879,6 +894,8 @@ class NanoVNASaver(QWidget):
         self.tb_progress.setValue(pct)
         self.windows["tdr"].updateTDR()
         self.band_stats_widget.update_stats(s11)
+        if self.windows["markers"].isVisible():
+            self.windows["markers"]._refresh_readouts()
 
         if s11:
             min_vswr = min(s11, key=lambda data: data.vswr)

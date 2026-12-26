@@ -73,18 +73,33 @@ class MarkerControl(Control):
         self.showMarkerButton.setText()
         self.showMarkerButton.clicked.connect(self.toggle_frame)
 
-        lock_radiobutton = QtWidgets.QRadioButton("Locked")
-        lock_radiobutton.setLayoutDirection(
+        self.lock_radiobutton = QtWidgets.QRadioButton("Locked")
+        self.lock_radiobutton.setLayoutDirection(
             QtCore.Qt.LayoutDirection.RightToLeft
         )
-        lock_radiobutton.setSizePolicy(
+        self.lock_radiobutton.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
         )
 
         hbox = QtWidgets.QHBoxLayout()
         hbox.addWidget(self.showMarkerButton)
-        hbox.addWidget(lock_radiobutton)
+        hbox.addWidget(self.lock_radiobutton)
         self.layout.addRow(hbox)
+
+        # Standalone marker profiles + config button
+        self.marker_profile_combo = QtWidgets.QComboBox()
+        self.marker_profile_combo.setFixedHeight(22)
+        self.marker_profile_combo.currentTextChanged.connect(
+            self._on_marker_profile_changed
+        )
+        self.layout.addRow("Profile", self.marker_profile_combo)
+
+        btn_markers_cfg = QtWidgets.QPushButton("Markers config ...")
+        btn_markers_cfg.setFixedHeight(22)
+        btn_markers_cfg.clicked.connect(
+            lambda: self.app.display_window("markers")
+        )
+        self.layout.addRow(btn_markers_cfg)
 
         # Quick marker-band profile selector + configuration button
         self.band_profile_combo = QtWidgets.QComboBox()
@@ -101,8 +116,32 @@ class MarkerControl(Control):
         )
         self.layout.addRow(btn_marker_bands)
 
+        self.app.marker_profiles.changed.connect(self.sync_marker_profiles)
+        self.sync_marker_profiles()
         self.app.marker_bands.changed.connect(self.sync_band_profiles)
         self.sync_band_profiles()
+
+    def sync_marker_profiles(self):
+        mgr = self.app.marker_profiles
+        self.marker_profile_combo.blockSignals(True)
+        self.marker_profile_combo.clear()
+        names = ["Custom"] + mgr.profile_names()
+        if mgr.active_profile not in names:
+            names.append(mgr.active_profile)
+        self.marker_profile_combo.addItems(names)
+        idx = self.marker_profile_combo.findText(mgr.active_profile)
+        if idx >= 0:
+            self.marker_profile_combo.setCurrentIndex(idx)
+        self.marker_profile_combo.blockSignals(False)
+
+    def _on_marker_profile_changed(self, name: str):
+        if (
+            name
+            and name != "Custom"
+            and name != self.app.marker_profiles.active_profile
+            and "markers" in self.app.windows
+        ):
+            self.app.windows["markers"].apply_profile(name)
 
     def sync_band_profiles(self):
         mgr = self.app.marker_bands

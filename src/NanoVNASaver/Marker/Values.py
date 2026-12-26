@@ -83,16 +83,12 @@ class Value:
             s11 = [s11[0], *s11]
             if s21:
                 s21 = [s21[0], *s21]
-        if index == len(s11):
-            s11 += [
-                s11[-1],
-            ]
+        if index >= len(s11) - 1:
+            s11 = [*s11, s11[-1]]
             if s21:
-                s21 += [
-                    s21[-1],
-                ]
+                s21 = [*s21, s21[-1]]
 
-        self.freq = s11[1].freq
+        self.freq = s11[index].freq
         self.s11 = s11[index - 1 : index + 2]
         if s21:
             self.s21 = s21[index - 1 : index + 2]
