@@ -351,14 +351,14 @@ class NanoVNASaver(QWidget):
         for m in self.markers:
             self.marker_data_layout.addWidget(m.get_data_layout())
 
-        scroll2 = QtWidgets.QScrollArea()
-        scroll2.setWidgetResizable(True)
-        scroll2.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        scroll2.setVisible(True)
+        self.marker_scroll = QtWidgets.QScrollArea()
+        self.marker_scroll.setWidgetResizable(True)
+        self.marker_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.marker_scroll.setVisible(len(self.markers) > 0)
 
         widget2 = QWidget()
         widget2.setLayout(self.marker_data_layout)
-        scroll2.setWidget(widget2)
+        self.marker_scroll.setWidget(widget2)
 
         # init delta marker (but assume only one marker exists)
         self.delta_marker = DeltaMarker("Delta Marker 2 - Marker 1")
@@ -368,7 +368,7 @@ class NanoVNASaver(QWidget):
         self.band_stats_widget = BandStatsWidget(self)
 
         marker_vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
-        marker_vsplit.addWidget(scroll2)
+        marker_vsplit.addWidget(self.marker_scroll)
         marker_vsplit.addWidget(self.band_stats_widget)
         marker_vsplit.setStretchFactor(0, 1)
         marker_vsplit.setStretchFactor(1, 1)
@@ -534,6 +534,7 @@ class NanoVNASaver(QWidget):
         )
         self.marker_bands.changed.connect(self._sync_toolbar_bands)
         self._sync_toolbar_bands()
+        self.sync_marker_panel_visibility()
         self.update_toolbar_range()
         self._on_vna_connection_changed(False)
 
@@ -844,7 +845,7 @@ class NanoVNASaver(QWidget):
             marker.updateLabels(self.data.s11, self.data.s21)
             for c in self.subscribing_charts:
                 c.update()
-        if not self.delta_marker_layout.isHidden():
+        if not self.delta_marker_layout.isHidden() and self.markers:
             m1 = self.markers[0]
             m2 = None
             if self.marker_ref:
@@ -856,7 +857,7 @@ class NanoVNASaver(QWidget):
                 else:
                     logger.warning("No reference data for marker")
 
-            elif Marker.count() >= 2:
+            elif len(self.markers) >= 2:
                 m2 = self.markers[1]
 
             if m2 is None:
@@ -866,6 +867,15 @@ class NanoVNASaver(QWidget):
                 self.delta_marker.resetLabels()
                 with contextlib.suppress(IndexError):
                     self.delta_marker.updateLabels()
+
+    def sync_marker_panel_visibility(self) -> None:
+        if hasattr(self, "marker_scroll"):
+            self.marker_scroll.setVisible(len(self.markers) > 0)
+        if hasattr(self, "tb_btn_markers"):
+            n = len(self.markers)
+            self.tb_btn_markers.setText(f"Markers ({n})...")
+        for c in self.subscribing_charts:
+            c.update()
 
     def _on_marker_bands_changed(self):
         for c in self.subscribing_charts:
@@ -1025,7 +1035,7 @@ class NanoVNASaver(QWidget):
         self.threadpool.waitForDone(2500)
 
         app_config = get_app_config()
-        app_config.chart.marker_count = Marker.count()
+        app_config.chart.marker_count = len(self.markers)
         app_config.gui.window_width = self.width()
         app_config.gui.window_height = self.height()
         app_config.gui.splitter_sizes = self.splitter.saveState()

@@ -468,7 +468,7 @@ class TDRChart(Chart):
             - int(np.real(self.tdrWindow.td[id_max]) / y_step),
         )
 
-        qp.setPen(self.markers[0].color)
+        qp.setPen(self.markers[0].color if self.markers else Chart.color.text)
         qp.drawEllipse(max_point, 2, 2)
         qp.setPen(Chart.color.text)
         self._draw_centered_hanging_text(

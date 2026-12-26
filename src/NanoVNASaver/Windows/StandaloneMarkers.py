@@ -94,10 +94,10 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         m_btns = QtWidgets.QHBoxLayout()
         btn_add = QtWidgets.QPushButton("+ Add marker")
         btn_add.clicked.connect(self._add_marker)
-        self._btn_remove = QtWidgets.QPushButton("− Remove last")
-        self._btn_remove.clicked.connect(self._remove_marker)
+        self._btn_clear = QtWidgets.QPushButton("Clear all (0)")
+        self._btn_clear.clicked.connect(self._clear_all_markers)
         m_btns.addWidget(btn_add)
-        m_btns.addWidget(self._btn_remove)
+        m_btns.addWidget(self._btn_clear)
         m_btns.addStretch(1)
         m_v.addLayout(m_btns)
         root.addWidget(m_box, 1)
@@ -161,12 +161,14 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
     def apply_profile(self, name: str) -> None:
         mgr = self.app.marker_profiles
         specs = mgr.get_profile(name)
-        if not specs:
+        if specs is None:
             return
         setup = self.app.windows.get("setup")
-        # Ensure we have enough markers (add if profile has more than current)
-        while len(self.app.markers) < len(specs) and setup is not None:
-            setup.addMarker()
+        if setup is not None:
+            while len(self.app.markers) < len(specs):
+                setup.addMarker()
+            while len(self.app.markers) > len(specs):
+                setup.removeMarker()
 
         for i, spec in enumerate(specs):
             if i >= len(self.app.markers):
@@ -176,10 +178,11 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             m.group_box.setTitle(spec.name)
             m.setColor(QtGui.QColor(spec.color))
             m.setFrequency(format_frequency_sweep(spec.freq_hz))
-            self.app.markerUpdated(m)
 
         mgr.set_active(name)
         self._rebuild_rows()
+        if hasattr(self.app, "sync_marker_panel_visibility"):
+            self.app.sync_marker_panel_visibility()
 
     def _save_profile(self) -> None:
         name, ok = QtWidgets.QInputDialog.getText(
@@ -218,11 +221,19 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         self._active_radio_group.setExclusive(True)
 
         self._syncing = True
+        if not self.app.markers:
+            empty = QtWidgets.QLabel(
+                "No standalone markers active. Click '+ Add marker' or pick a profile above."
+            )
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty.setStyleSheet("opacity: 0.7; padding: 24px;")
+            self._rows_layout.addWidget(empty)
+
         for i, m in enumerate(self.app.markers):
             row_w = QtWidgets.QFrame()
             row_h = QtWidgets.QHBoxLayout(row_w)
             row_h.setContentsMargins(4, 2, 4, 2)
-            row_h.setSpacing(8)
+            row_h.setSpacing(6)
 
             radio = QtWidgets.QRadioButton(f"M{i + 1}")
             radio.setChecked(m.isMouseControlledRadioButton.isChecked())
@@ -239,7 +250,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             color_btn.clicked.connect(partial(self._pick_color, i))
 
             name_ed = QtWidgets.QLineEdit(m.name)
-            name_ed.setFixedWidth(115)
+            name_ed.setFixedWidth(105)
             name_ed.setPlaceholderText(f"Marker {i + 1}")
             name_ed.editingFinished.connect(partial(self._on_name_edited, i, name_ed))
 
@@ -250,14 +261,19 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             freq_spin.valueChanged.connect(partial(self._on_freq_changed, i))
 
             btn_min = QtWidgets.QPushButton("↓ Min")
-            btn_min.setFixedWidth(56)
+            btn_min.setFixedWidth(52)
             btn_min.setToolTip("Snap this marker to minimum SWR in current sweep")
             btn_min.clicked.connect(partial(self._snap_marker_to_min_swr, i))
 
             readout = QtWidgets.QLabel(self._format_marker_readout(m))
-            readout.setFixedWidth(135)
+            readout.setFixedWidth(125)
             readout.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             readout.setStyleSheet("opacity: 0.85;")
+
+            btn_del = QtWidgets.QPushButton("✕")
+            btn_del.setFixedSize(24, 24)
+            btn_del.setToolTip(f"Remove {m.name}")
+            btn_del.clicked.connect(partial(self._remove_marker_at, i))
 
             row_h.addWidget(radio)
             row_h.addWidget(color_btn)
@@ -265,6 +281,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             row_h.addWidget(freq_spin, 1)
             row_h.addWidget(btn_min)
             row_h.addWidget(readout)
+            row_h.addWidget(btn_del)
 
             self._rows_layout.addWidget(row_w)
             self._row_widgets.append(
@@ -272,7 +289,8 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             )
 
         self._rows_layout.addStretch(1)
-        self._btn_remove.setEnabled(len(self.app.markers) > 1)
+        self._btn_clear.setEnabled(len(self.app.markers) > 0)
+        self._chk_delta.setEnabled(len(self.app.markers) >= 2)
         self._syncing = False
 
     def _format_marker_readout(self, m) -> str:
@@ -357,13 +375,26 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         setup = self.app.windows.get("setup")
         if setup is not None:
             setup.addMarker()
+            # Initialize newly added marker inside current sweep range
+            m = self.app.markers[-1]
+            start = self.app.sweep_control.get_start()
+            stop = self.app.sweep_control.get_end()
+            if start > 0 and stop > start:
+                m.setFrequency(format_frequency_sweep((start + stop) // 2))
+            self.app.marker_profiles.set_active("Custom")
             self._rebuild_rows()
 
-    def _remove_marker(self) -> None:
+    def _remove_marker_at(self, idx: int) -> None:
         setup = self.app.windows.get("setup")
         if setup is not None:
-            setup.removeMarker()
+            setup.removeMarkerAt(idx)
+            self.app.marker_profiles.set_active(
+                "Off (0 markers)" if not self.app.markers else "Custom"
+            )
             self._rebuild_rows()
+
+    def _clear_all_markers(self) -> None:
+        self.apply_profile("Off (0 markers)")
 
     # ------------------------------------------------------------------
     # Options sync

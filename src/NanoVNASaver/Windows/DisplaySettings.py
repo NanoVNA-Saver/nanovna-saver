@@ -536,39 +536,60 @@ class DisplaySettingsWindow(QtWidgets.QWidget):
     def addMarker(self) -> None:
         new_marker = Marker("", self.app.settings)
         new_marker.setScale(self.app.scale_factor)
+        new_marker.setFieldSelection(
+            self.marker_window.savedFieldSelection
+        )
+        new_marker.setColoredText(
+            self.marker_window.checkboxColouredMarker.isChecked()
+        )
         self.app.markers.append(new_marker)
+        Marker._instances = len(self.app.markers)
+        if len(self.app.markers) == 1:
+            new_marker.isMouseControlledRadioButton.setChecked(True)
         self.app.marker_data_layout.addWidget(new_marker.get_data_layout())
         self.app.marker_frame.adjustSize()
 
         new_marker.updated.connect(self.app.markerUpdated)
-        label, layout = new_marker.getRow()
-        self.app.marker_control.layout.insertRow(
-            Marker.count() - 1, label, layout
-        )
         self.btn_remove_marker.setDisabled(False)
 
-        if Marker.count() >= MIN_MARKERS_FOR_DELTA:
+        if len(self.app.markers) >= MIN_MARKERS_FOR_DELTA:
             self.app.marker_control.check_delta.setDisabled(False)
+        if hasattr(self.app, "sync_marker_panel_visibility"):
+            self.app.sync_marker_panel_visibility()
 
-    def removeMarker(self) -> None:
-        # keep at least one marker
-        if Marker.count() <= 1:
+    def removeMarkerAt(self, idx: int) -> None:
+        if not (0 <= idx < len(self.app.markers)):
             return
-        if Marker.count() == MIN_MARKERS_FOR_DELTA:
-            self.btn_remove_marker.setDisabled(True)
-            self.app.delta_marker_layout.setVisible(False)
-            self.app.marker_control.check_delta.setDisabled(True)
-        last_marker = self.app.markers.pop()
+        removed = self.app.markers.pop(idx)
+        Marker._instances = len(self.app.markers)
 
-        last_marker.updated.disconnect(self.app.markerUpdated)
-        self.app.marker_data_layout.removeWidget(last_marker.get_data_layout())
-        self.app.marker_control.layout.removeRow(Marker.count() - 1)
+        try:
+            removed.updated.disconnect(self.app.markerUpdated)
+        except (TypeError, RuntimeError):
+            pass
+        self.app.marker_data_layout.removeWidget(removed.get_data_layout())
+        removed.get_data_layout().hide()
+        removed.get_data_layout().deleteLater()
         self.app.marker_frame.adjustSize()
 
-        last_marker.get_data_layout().hide()
-        last_marker.get_data_layout().destroy()
-        label, _ = last_marker.getRow()
-        label.hide()
+        if self.app.markers and not any(
+            m.isMouseControlledRadioButton.isChecked()
+            for m in self.app.markers
+        ):
+            self.app.markers[0].isMouseControlledRadioButton.setChecked(True)
+
+        self.btn_remove_marker.setDisabled(len(self.app.markers) == 0)
+        if len(self.app.markers) < MIN_MARKERS_FOR_DELTA:
+            self.app.delta_marker_layout.setVisible(False)
+            self.app.marker_control.check_delta.setChecked(False)
+            self.app.marker_control.check_delta.setDisabled(True)
+        if hasattr(self.app, "sync_marker_panel_visibility"):
+            self.app.sync_marker_panel_visibility()
+
+    def removeMarker(self) -> None:
+        if not self.app.markers:
+            return
+        self.removeMarkerAt(len(self.app.markers) - 1)
 
     def addVSWRMarker(self) -> None:
         value, selected = QtWidgets.QInputDialog.getDouble(

@@ -25,6 +25,11 @@ class MarkerSpec:
 
 def make_builtin_marker_profiles() -> dict[str, list[MarkerSpec]]:
     return {
+        "Off (0 markers)": [],
+        "DJI O4 Dual (5.20 / 5.80G)": [
+            MarkerSpec("O4 5.20G", 5_200_000_000, "#38bdf8"),
+            MarkerSpec("O4 5.80G", 5_800_000_000, "#f59e0b"),
+        ],
         "DJI O4 (5.18 / 5.24 / 5.80G)": [
             MarkerSpec("O4 5.18G", 5_180_000_000, "#38bdf8"),
             MarkerSpec("O4 5.24G", 5_240_000_000, "#22c55e"),
@@ -44,11 +49,6 @@ def make_builtin_marker_profiles() -> dict[str, list[MarkerSpec]]:
             MarkerSpec("Ch1", 2_412_000_000, "#ef4444"),
             MarkerSpec("Ch6", 2_437_000_000, "#22c55e"),
             MarkerSpec("Ch13", 2_472_000_000, "#38bdf8"),
-        ],
-        "VHF / UHF (2m / 70cm / 868)": [
-            MarkerSpec("2m", 145_500_000, "#ef4444"),
-            MarkerSpec("70cm", 433_920_000, "#22c55e"),
-            MarkerSpec("LoRa 868", 868_100_000, "#f59e0b"),
         ],
     }
 

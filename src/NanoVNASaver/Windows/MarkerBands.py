@@ -84,10 +84,13 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         self.refresh()
 
     def _jump_marker1(self, freq_hz: int) -> None:
+        if not self.app.markers:
+            setup = self.app.windows.get("setup")
+            if setup is not None:
+                setup.addMarker()
         if self.app.markers:
             m = self.app.markers[0]
             m.setFrequency(str(freq_hz))
-            self.app.markerUpdated(m)
 
     def refresh(self) -> None:
         while self._cards_layout.count():
