@@ -34,7 +34,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
 
         self.setWindowTitle("Markers & marker profiles")
         self.setWindowIcon(get_window_icon())
-        self.resize(760, 520)
+        self.resize(780, 580)
 
         QtGui.QShortcut(QtCore.Qt.Key.Key_Escape, self, self.hide)
 

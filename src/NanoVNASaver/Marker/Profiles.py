@@ -26,29 +26,54 @@ class MarkerSpec:
 def make_builtin_marker_profiles() -> dict[str, list[MarkerSpec]]:
     return {
         "Off (0 markers)": [],
+        "FPV Raceband (R1–R8)": [
+            MarkerSpec("R1", 5_658_000_000, "#ef4444"),
+            MarkerSpec("R2", 5_695_000_000, "#f97316"),
+            MarkerSpec("R3", 5_732_000_000, "#f59e0b"),
+            MarkerSpec("R4", 5_769_000_000, "#22c55e"),
+            MarkerSpec("R5", 5_806_000_000, "#14b8a6"),
+            MarkerSpec("R6", 5_843_000_000, "#38bdf8"),
+            MarkerSpec("R7", 5_880_000_000, "#818cf8"),
+            MarkerSpec("R8", 5_917_000_000, "#e879f9"),
+        ],
+        "FPV FatShark (F1–F8)": [
+            MarkerSpec("F1", 5_740_000_000, "#ef4444"),
+            MarkerSpec("F2", 5_760_000_000, "#f97316"),
+            MarkerSpec("F3", 5_780_000_000, "#f59e0b"),
+            MarkerSpec("F4", 5_800_000_000, "#22c55e"),
+            MarkerSpec("F5", 5_820_000_000, "#14b8a6"),
+            MarkerSpec("F6", 5_840_000_000, "#38bdf8"),
+            MarkerSpec("F7", 5_860_000_000, "#818cf8"),
+            MarkerSpec("F8", 5_880_000_000, "#e879f9"),
+        ],
         "DJI O4 Dual (5.20 / 5.80G)": [
             MarkerSpec("O4 5.20G", 5_200_000_000, "#38bdf8"),
             MarkerSpec("O4 5.80G", 5_800_000_000, "#f59e0b"),
         ],
-        "DJI O4 (5.18 / 5.24 / 5.80G)": [
-            MarkerSpec("O4 5.18G", 5_180_000_000, "#38bdf8"),
-            MarkerSpec("O4 5.24G", 5_240_000_000, "#22c55e"),
-            MarkerSpec("O4 5.80G", 5_800_000_000, "#f59e0b"),
+        "DJI O4 Edges (5.1 + 5.8G)": [
+            MarkerSpec("5.1G Lo", 5_150_000_000, "#38bdf8"),
+            MarkerSpec("5.1G Hi", 5_250_000_000, "#0ea5e9"),
+            MarkerSpec("5.8G Lo", 5_725_000_000, "#f59e0b"),
+            MarkerSpec("5.8G Hi", 5_850_000_000, "#ef4444"),
         ],
-        "FPV Raceband (R1 / R4 / R8)": [
-            MarkerSpec("R1", 5_658_000_000, "#ef4444"),
-            MarkerSpec("R4", 5_769_000_000, "#22c55e"),
-            MarkerSpec("R8", 5_917_000_000, "#38bdf8"),
-        ],
-        "Wi-Fi 5G (Ch36 / 100 / 149)": [
+        "Wi-Fi 5G (Ch36/48/100/149/165)": [
             MarkerSpec("Ch36", 5_180_000_000, "#38bdf8"),
+            MarkerSpec("Ch48", 5_240_000_000, "#14b8a6"),
             MarkerSpec("Ch100", 5_500_000_000, "#22c55e"),
             MarkerSpec("Ch149", 5_745_000_000, "#f59e0b"),
+            MarkerSpec("Ch165", 5_825_000_000, "#ef4444"),
         ],
-        "Wi-Fi 2.4G (Ch1 / 6 / 13)": [
+        "Wi-Fi 2.4G (Ch1/6/11/13)": [
             MarkerSpec("Ch1", 2_412_000_000, "#ef4444"),
             MarkerSpec("Ch6", 2_437_000_000, "#22c55e"),
-            MarkerSpec("Ch13", 2_472_000_000, "#38bdf8"),
+            MarkerSpec("Ch11", 2_462_000_000, "#38bdf8"),
+            MarkerSpec("Ch13", 2_472_000_000, "#a78bfa"),
+        ],
+        "VHF / UHF / LoRa (4x)": [
+            MarkerSpec("2m", 145_500_000, "#ef4444"),
+            MarkerSpec("70cm", 433_920_000, "#22c55e"),
+            MarkerSpec("PMR446", 446_100_000, "#38bdf8"),
+            MarkerSpec("LoRa 868", 868_100_000, "#f59e0b"),
         ],
     }
 
