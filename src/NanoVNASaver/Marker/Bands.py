@@ -16,6 +16,7 @@ from PySide6 import QtCore
 from PySide6.QtCore import Signal
 
 from ..RFTools import Datapoint
+from .Catalog import RFSet, get_rf_set
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class MarkerBand:
     color: str = "#3b82f6"
     enabled: bool = True
     channels: list[ChannelMarker] = field(default_factory=list)
+    source_id: str = ""
 
 
 @dataclass
@@ -151,91 +153,37 @@ def _channels(
     ]
 
 
+def band_from_rf_set(rf_set: RFSet) -> MarkerBand:
+    return MarkerBand(
+        name=rf_set.name,
+        start_hz=rf_set.start_hz,
+        stop_hz=rf_set.stop_hz,
+        color=rf_set.color,
+        enabled=True,
+        channels=_channels(rf_set.channels, rf_set.color),
+        source_id=rf_set.id,
+    )
+
+
+def _bands_for_ids(*set_ids: str) -> list[MarkerBand]:
+    out: list[MarkerBand] = []
+    for sid in set_ids:
+        rf_set = get_rf_set(sid)
+        if rf_set is not None:
+            out.append(band_from_rf_set(rf_set))
+    return out
+
+
 def make_builtin_profiles() -> dict[str, list[MarkerBand]]:
     return {
         "Off": [],
-        "DJI O4 (5.1 + 5.8 GHz)": [
-            MarkerBand(
-                name="DJI O4 5.1G",
-                start_hz=5_170_000_000,
-                stop_hz=5_250_000_000,
-                color="#38bdf8",
-                enabled=True,
-                channels=_channels(DJI_O4_51G_CHANNELS, "#38bdf8"),
-            ),
-            MarkerBand(
-                name="DJI O4 5.8G",
-                start_hz=5_725_000_000,
-                stop_hz=5_850_000_000,
-                color="#f59e0b",
-                enabled=True,
-                channels=_channels(DJI_O4_58G_CHANNELS, "#f59e0b"),
-            ),
-        ],
-        "FPV 5.8G Raceband (R1–R8)": [
-            MarkerBand(
-                name="FPV Raceband",
-                start_hz=5_645_000_000,
-                stop_hz=5_945_000_000,
-                color="#22c55e",
-                enabled=True,
-                channels=_channels(RACEBAND_CHANNELS, "#22c55e"),
-            ),
-        ],
-        "FPV 5.8G FatShark (F1–F8)": [
-            MarkerBand(
-                name="FPV FatShark",
-                start_hz=5_730_000_000,
-                stop_hz=5_890_000_000,
-                color="#a78bfa",
-                enabled=True,
-                channels=_channels(FATSHARK_CHANNELS, "#a78bfa"),
-            ),
-        ],
-        "Wi-Fi 5 GHz (U-NII 1/2/3)": [
-            MarkerBand(
-                "U-NII-1",
-                5_150_000_000,
-                5_250_000_000,
-                "#38bdf8",
-                True,
-                _channels(WIFI_UNII1_CHANNELS, "#38bdf8"),
-            ),
-            MarkerBand(
-                "U-NII-2",
-                5_250_000_000,
-                5_725_000_000,
-                "#a78bfa",
-                True,
-                _channels(WIFI_UNII2_CHANNELS, "#a78bfa"),
-            ),
-            MarkerBand(
-                "U-NII-3",
-                5_725_000_000,
-                5_850_000_000,
-                "#f59e0b",
-                True,
-                _channels(WIFI_UNII3_CHANNELS, "#f59e0b"),
-            ),
-        ],
-        "Dual-Band 2.4 + 5.8 GHz": [
-            MarkerBand(
-                "2.4 GHz ISM",
-                2_400_000_000,
-                2_484_000_000,
-                "#38bdf8",
-                True,
-                _channels(WIFI_24G_CHANNELS, "#38bdf8"),
-            ),
-            MarkerBand(
-                "5.8 GHz ISM",
-                5_725_000_000,
-                5_850_000_000,
-                "#f59e0b",
-                True,
-                _channels(WIFI_UNII3_CHANNELS, "#f59e0b"),
-            ),
-        ],
+        "DJI O4 (5.1 + 5.8 GHz)": _bands_for_ids("o4_51g", "o4_58g"),
+        "FPV 5.8G Raceband (R1-R8)": _bands_for_ids("fpv_raceband"),
+        "FPV 5.8G FatShark (F1-F8)": _bands_for_ids("fpv_fatshark"),
+        "Wi-Fi 5 GHz (U-NII 1/2/3)": _bands_for_ids(
+            "wifi_5g_unii1", "wifi_5g_unii2", "wifi_5g_unii3"
+        ),
+        "Dual-Band 2.4 + 5.8 GHz": _bands_for_ids("wifi_24g", "wifi_5g_unii3"),
     }
 
 
@@ -363,18 +311,48 @@ class MarkerBandManager(QtCore.QObject):
 
     changed = Signal()
 
-    SETTINGS_KEY = "MarkerBandConfigV2"
-    LEGACY_SETTINGS_KEY = "MarkerBandConfigV1"
+    SETTINGS_KEY = "MarkerBandConfigV3"
+    LEGACY_KEYS = ("MarkerBandConfigV2", "MarkerBandConfigV1")
 
     def __init__(self, settings: Any = None):
         super().__init__()
         self._settings = settings
+        self.region: str = "EU"
         self.show_on_charts: bool = True
         self.show_channel_lines: bool = True
         self.active_profile: str = "DJI O4 (5.1 + 5.8 GHz)"
         self.custom_profiles: dict[str, list[MarkerBand]] = {}
         self.bands: list[MarkerBand] = []
         self._load()
+
+    def active_summary(self) -> str:
+        enabled = [b for b in self.bands if b.enabled]
+        if not enabled:
+            return "Off"
+        if len(enabled) == 1:
+            return enabled[0].name
+        if len(enabled) == 2:
+            n0 = enabled[0].name
+            n1 = enabled[1].name
+            combined = f"{n0} + {n1}"
+            if len(combined) <= 34:
+                return combined
+        return f"{len(enabled)} bands active"
+
+    def set_region(self, region: str) -> None:
+        if region in {"EU", "US", "ALL"} and region != self.region:
+            self.region = region
+            self.save()
+
+    def delete_custom_profile(self, name: str) -> bool:
+        if name not in self.custom_profiles:
+            return False
+        del self.custom_profiles[name]
+        if self.active_profile == name:
+            self.active_profile = "Custom"
+        self.save()
+        self.changed.emit()
+        return True
 
     def profile_names(self) -> list[str]:
         builtins = list(make_builtin_profiles().keys())
@@ -473,12 +451,14 @@ class MarkerBandManager(QtCore.QObject):
             color=str(d.get("color", "#38bdf8")),
             enabled=bool(d.get("enabled", True)),
             channels=chs,
+            source_id=str(d.get("source_id", "")),
         )
 
     def save(self) -> None:
         if self._settings is None:
             return
         payload = {
+            "region": self.region,
             "active_profile": self.active_profile,
             "show_on_charts": self.show_on_charts,
             "show_channel_lines": self.show_channel_lines,
@@ -501,13 +481,19 @@ class MarkerBandManager(QtCore.QObject):
             try:
                 raw = self._settings.value(self.SETTINGS_KEY, "")
                 if not raw:
-                    raw = self._settings.value(self.LEGACY_SETTINGS_KEY, "")
-                    migrated = bool(raw)
+                    for key in self.LEGACY_KEYS:
+                        raw = self._settings.value(key, "")
+                        if raw:
+                            migrated = True
+                            break
             except Exception:
                 raw = None
         if raw:
             try:
                 data = json.loads(str(raw))
+                self.region = str(data.get("region", "EU"))
+                if self.region not in {"EU", "US", "ALL"}:
+                    self.region = "EU"
                 self.active_profile = str(
                     data.get("active_profile", "DJI O4 (5.1 + 5.8 GHz)")
                 )
@@ -519,13 +505,15 @@ class MarkerBandManager(QtCore.QObject):
                     k: [self._band_from_dict(b) for b in v]
                     for k, v in data.get("custom_profiles", {}).items()
                 }
+                # Normalize en-dash legacy profile names to hyphen
+                norm_prof = self.active_profile.replace("\u2013", "-")
                 if (
                     migrated
-                    and self.active_profile in builtins
-                    and self.active_profile not in self.custom_profiles
+                    and norm_prof in builtins
+                    and norm_prof not in self.custom_profiles
                 ):
-                    # Refresh built-in profile so newly added per-band channels appear immediately
-                    self.bands = copy.deepcopy(builtins[self.active_profile])
+                    self.active_profile = norm_prof
+                    self.bands = copy.deepcopy(builtins[norm_prof])
                     self.save()
                 else:
                     self.bands = [

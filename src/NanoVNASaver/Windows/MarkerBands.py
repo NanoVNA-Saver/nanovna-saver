@@ -1,6 +1,6 @@
 #  NanoVNASaver
 #
-#  Interactive Marker Bands & Presets dialog + live Band Match Statistics panel.
+#  Interactive Marker Bands & RF Catalog dialog + live Band Match Statistics panel.
 #  SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
@@ -18,8 +18,11 @@ from ..Marker.Bands import (
     BandStats,
     ChannelMarker,
     MarkerBand,
+    band_from_rf_set,
 )
+from ..Marker.Catalog import get_rf_set
 from ..RFTools import Datapoint
+from .RFCatalogPanel import CustomCatalogEntry, RFCatalogController
 from .SweepSettings import FrequencySpinWidget
 from .ui import get_window_icon
 
@@ -49,8 +52,17 @@ def _swr_color(swr: float) -> str:
     return "#f87171"
 
 
+def _fmt_channel_mhz(freq_hz: int) -> str:
+    mhz = freq_hz / 1e6
+    if freq_hz % 1_000_000 == 0:
+        return f"{mhz:.0f} MHz"
+    if freq_hz % 100_000 == 0:
+        return f"{mhz:.1f} MHz"
+    return f"{mhz:.3f} MHz"
+
+
 class BandStatsWidget(QtWidgets.QGroupBox):
-    """Live per-band antenna matching statistics embedded in the marker column."""
+    """Live per-band antenna matching statistics embedded in the data column."""
 
     def __init__(self, app: "vna_app"):
         super().__init__("Band match statistics")
@@ -94,10 +106,14 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         enabled_bands = [b for b in mgr.bands if b.enabled]
         if not enabled_bands:
             self.setVisible(False)
+            self.updateGeometry()
+            parent = self.parentWidget()
+            if parent is not None:
+                parent.updateGeometry()
             return
 
         self.setVisible(True)
-        self.setTitle(f"Band match — {mgr.active_profile}")
+        self.setTitle(f"Band match — {mgr.active_summary()}")
         stats_list = mgr.compute_stats(self._last_s11)
 
         for st in stats_list:
@@ -118,14 +134,13 @@ class BandStatsWidget(QtWidgets.QGroupBox):
         lay.setContentsMargins(6, 5, 6, 5)
         lay.setSpacing(3)
 
-        # Header: dot + name + range + grade badge
         hdr = QtWidgets.QHBoxLayout()
         hdr.setSpacing(6)
         title = QtWidgets.QLabel(
             f"<span style='color:{st.band.color}; font-weight:700;'>●</span> "
             f"<b>{st.band.name}</b> "
             f"<span style='opacity:0.75;'>({format_frequency_short(st.band.start_hz)}"
-            f"–{format_frequency_short(st.band.stop_hz)})</span>"
+            f"-{format_frequency_short(st.band.stop_hz)})</span>"
         )
         title.setStyleSheet("border: none;")
         badge = QtWidgets.QLabel(st.grade)
@@ -145,7 +160,8 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             s1 = QtWidgets.QLabel(
                 f"SWR  <b>min {st.min_swr:.2f}</b> @ {format_frequency_short(st.min_swr_freq)}  ·  "
                 f"avg <b>{st.avg_swr:.2f}</b>  ·  "
-                f"<span style='color:{_swr_color(st.max_swr)};'><b>max {st.max_swr:.2f}</b></span> @ {format_frequency_short(st.max_swr_freq)}"
+                f"<span style='color:{_swr_color(st.max_swr)};'><b>max {st.max_swr:.2f}</b></span>"
+                f" @ {format_frequency_short(st.max_swr_freq)}"
             )
             s1.setStyleSheet("border: none;")
             s1.setWordWrap(True)
@@ -160,7 +176,6 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             s2.setWordWrap(True)
             lay.addWidget(s2)
 
-        # Channel table (e.g., Raceband R1-R8)
         if st.channels:
             grid = QtWidgets.QGridLayout()
             grid.setContentsMargins(0, 2, 0, 0)
@@ -170,7 +185,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
             for r, ch in enumerate(st.channels):
                 btn = QtWidgets.QPushButton(ch.label)
                 btn.setFixedHeight(18)
-                btn.setFixedWidth(44)
+                btn.setFixedWidth(48)
                 btn.setToolTip(
                     f"Snap Marker 1 to {ch.label} ({format_frequency_short(ch.target_freq_hz)})"
                 )
@@ -179,13 +194,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
                 )
                 grid.addWidget(btn, r, 0)
 
-                mhz = ch.target_freq_hz / 1e6
-                f_txt = (
-                    f"{mhz:.0f} MHz"
-                    if ch.target_freq_hz % 1_000_000 == 0
-                    else f"{mhz:.1f} MHz"
-                )
-                f_lbl = QtWidgets.QLabel(f_txt)
+                f_lbl = QtWidgets.QLabel(_fmt_channel_mhz(ch.target_freq_hz))
                 f_lbl.setStyleSheet("border: none; opacity: 0.8;")
                 grid.addWidget(f_lbl, r, 1)
 
@@ -214,7 +223,7 @@ class BandStatsWidget(QtWidgets.QGroupBox):
 
 
 class MarkerBandsWindow(QtWidgets.QWidget):
-    """Unified dialog to configure marker bands, channel presets (DJI O4, Raceband), and overlays."""
+    """Unified Domain -> Region -> Multi-Select RF Catalog dialog for Marker Bands."""
 
     def __init__(self, app: "vna_app"):
         super().__init__()
@@ -224,9 +233,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         self._selected_idx: int = -1
         self._syncing_editor: bool = False
 
-        self.setWindowTitle("Marker bands & channel presets")
+        self.setWindowTitle("Marker bands & channel sets")
         self.setWindowIcon(get_window_icon())
-        self.resize(820, 620)
+        self.resize(960, 650)
 
         QtGui.QShortcut(QtCore.Qt.Key.Key_Escape, self, self.hide)
 
@@ -234,81 +243,77 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         root.setContentsMargins(14, 12, 14, 12)
         root.setSpacing(10)
 
-        # ---- Top: Profiles bar ----
-        prof_box = QtWidgets.QGroupBox("Profiles (one-click load)")
-        prof_v = QtWidgets.QVBoxLayout(prof_box)
-        prof_v.setSpacing(6)
-
-        self._profile_grid = QtWidgets.QGridLayout()
-        self._profile_grid.setSpacing(6)
-        prof_v.addLayout(self._profile_grid)
-
-        opts_row = QtWidgets.QHBoxLayout()
-        opts_row.setSpacing(12)
-        self._chk_show_bands = QtWidgets.QCheckBox("Draw bands on charts")
-        self._chk_show_channels = QtWidgets.QCheckBox(
-            "Draw band channel markers"
+        # ---- Shared RF Catalog top bar + left multi-select pane ----
+        self._catalog = RFCatalogController(
+            unit_suffix="ch",
+            region=self.app.marker_bands.region,
+            parent=self,
         )
-        opts_row.addWidget(self._chk_show_bands)
-        opts_row.addWidget(self._chk_show_channels)
-        opts_row.addStretch(1)
+        self._catalog.setToggled.connect(self._on_catalog_set_toggled)
+        self._catalog.regionChanged.connect(self._on_region_changed)
+        self._catalog.clearAllRequested.connect(self._clear_all_bands)
+        self._catalog.saveCustomRequested.connect(self._save_profile_dialog)
+        self._catalog.deleteCustomRequested.connect(self._delete_custom_profile)
+        root.addWidget(self._catalog.top_widget)
 
-        btn_save_prof = QtWidgets.QPushButton("Save as profile...")
-        btn_save_prof.clicked.connect(self._save_profile_dialog)
-        opts_row.addWidget(btn_save_prof)
+        # ---- Middle 2-pane split ----
+        split = QtWidgets.QHBoxLayout()
+        split.setSpacing(10)
+        split.addWidget(self._catalog.left_box, 5)
 
-        btn_fit = QtWidgets.QPushButton("Fit Sweep to Bands (+15%)")
+        # Right pane: Active bands + selected band inspector
+        right_box = QtWidgets.QGroupBox(
+            "Active bands & selected band inspector"
+        )
+        right_v = QtWidgets.QVBoxLayout(right_box)
+        right_v.setContentsMargins(8, 8, 8, 8)
+        right_v.setSpacing(8)
+
+        # Active bands compact list + quick actions
+        act_hdr = QtWidgets.QHBoxLayout()
+        act_hdr.setSpacing(6)
+        act_hdr.addWidget(QtWidgets.QLabel("<b>Active bands</b>"))
+        act_hdr.addStretch(1)
+        btn_add_band = QtWidgets.QPushButton("+ Custom band")
+        btn_add_band.clicked.connect(self._add_band)
+        btn_del_band = QtWidgets.QPushButton("Remove")
+        btn_del_band.clicked.connect(self._remove_band)
+        btn_fit = QtWidgets.QPushButton("Fit Sweep (+15%)")
         btn_fit.setToolTip(
             "Set sweep Start/Stop to cover all enabled bands with 15% margin"
         )
         btn_fit.clicked.connect(self._fit_sweep_to_bands)
-        opts_row.addWidget(btn_fit)
+        act_hdr.addWidget(btn_add_band)
+        act_hdr.addWidget(btn_del_band)
+        act_hdr.addWidget(btn_fit)
+        right_v.addLayout(act_hdr)
 
-        prof_v.addLayout(opts_row)
-        root.addWidget(prof_box)
-
-        # ---- Middle: Split band list + band/channel editor ----
-        split = QtWidgets.QHBoxLayout()
-        split.setSpacing(10)
-
-        # Left: Band list
-        left_box = QtWidgets.QGroupBox("Configured bands")
-        left_v = QtWidgets.QVBoxLayout(left_box)
         self._band_list = QtWidgets.QListWidget()
-        self._band_list.setMinimumWidth(230)
+        self._band_list.setMaximumHeight(110)
         self._band_list.currentRowChanged.connect(self._on_band_selected)
         self._band_list.itemChanged.connect(self._on_band_item_toggled)
-        left_v.addWidget(self._band_list, 1)
+        right_v.addWidget(self._band_list)
 
-        band_btns = QtWidgets.QHBoxLayout()
-        btn_add_band = QtWidgets.QPushButton("+ Add band")
-        btn_add_band.clicked.connect(self._add_band)
-        btn_del_band = QtWidgets.QPushButton("Remove")
-        btn_del_band.clicked.connect(self._remove_band)
-        band_btns.addWidget(btn_add_band)
-        band_btns.addWidget(btn_del_band)
-        left_v.addLayout(band_btns)
-        split.addWidget(left_box, 2)
-
-        # Right: Selected band editor + channel markers
+        # Selected band inspector
         self._editor_box = QtWidgets.QGroupBox("Selected band")
         ed_v = QtWidgets.QVBoxLayout(self._editor_box)
-        ed_v.setSpacing(8)
+        ed_v.setContentsMargins(8, 6, 8, 8)
+        ed_v.setSpacing(6)
 
         form = QtWidgets.QFormLayout()
-        form.setSpacing(6)
+        form.setSpacing(5)
 
         name_row = QtWidgets.QHBoxLayout()
         self._ed_name = QtWidgets.QLineEdit()
         self._ed_name.textEdited.connect(self._on_editor_changed)
         self._ed_color_btn = QtWidgets.QPushButton("Color")
-        self._ed_color_btn.setFixedWidth(74)
+        self._ed_color_btn.setFixedWidth(70)
         self._ed_color_btn.clicked.connect(self._pick_band_color)
         name_row.addWidget(self._ed_name, 1)
         name_row.addWidget(self._ed_color_btn)
         form.addRow("Name:", name_row)
 
-        self._ed_start = FrequencySpinWidget(5_150_000_000)
+        self._ed_start = FrequencySpinWidget(5_170_000_000)
         self._ed_start.valueChanged.connect(self._on_editor_changed)
         form.addRow("Start:", self._ed_start)
 
@@ -317,7 +322,6 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         form.addRow("Stop:", self._ed_stop)
         ed_v.addLayout(form)
 
-        # Channel markers inside band
         ch_hdr = QtWidgets.QHBoxLayout()
         ch_hdr.addWidget(
             QtWidgets.QLabel("<b>Channel markers in this band</b>")
@@ -339,7 +343,7 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         ch_add_row = QtWidgets.QHBoxLayout()
         self._ch_new_label = QtWidgets.QLineEdit()
         self._ch_new_label.setPlaceholderText("e.g. Ch1")
-        self._ch_new_label.setFixedWidth(78)
+        self._ch_new_label.setFixedWidth(74)
         self._ch_new_freq = FrequencySpinWidget(5_800_000_000)
         btn_add_ch = QtWidgets.QPushButton("+ Add")
         btn_add_ch.clicked.connect(self._add_channel)
@@ -354,7 +358,21 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         ch_add_row.addWidget(btn_clr_ch)
         ed_v.addLayout(ch_add_row)
 
-        split.addWidget(self._editor_box, 3)
+        right_v.addWidget(self._editor_box, 1)
+
+        # Visibility options row
+        opts_row = QtWidgets.QHBoxLayout()
+        opts_row.setSpacing(14)
+        self._chk_show_bands = QtWidgets.QCheckBox("Draw bands on charts")
+        self._chk_show_channels = QtWidgets.QCheckBox(
+            "Draw band channel markers"
+        )
+        opts_row.addWidget(self._chk_show_bands)
+        opts_row.addWidget(self._chk_show_channels)
+        opts_row.addStretch(1)
+        right_v.addLayout(opts_row)
+
+        split.addWidget(right_box, 7)
         root.addLayout(split, 1)
 
         # ---- Footer ----
@@ -382,40 +400,115 @@ class MarkerBandsWindow(QtWidgets.QWidget):
 
         self._load_from_manager()
 
+    # ------------------------------------------------------------------
+    # Catalog integration
+    # ------------------------------------------------------------------
+    def _custom_catalog_entries(self) -> list[CustomCatalogEntry]:
+        out: list[CustomCatalogEntry] = []
+        for name, bands in self.app.marker_bands.custom_profiles.items():
+            color = bands[0].color if bands else "#22c55e"
+            ch_cnt = sum(len(b.channels) for b in bands)
+            sub = f"{len(bands)} band(s)"
+            out.append(
+                CustomCatalogEntry(
+                    id=f"custom:{name}",
+                    name=name,
+                    subtitle=sub,
+                    color=color,
+                    count=ch_cnt,
+                )
+            )
+        return out
+
+    def _sync_catalog(self, select_domain: str | None = None) -> None:
+        checked = {b.source_id for b in self._draft_bands if b.source_id}
+        self._catalog.set_state(
+            checked_ids=checked,
+            custom_entries=self._custom_catalog_entries(),
+            region=self.app.marker_bands.region,
+            select_domain=select_domain,
+        )
+
+    def _on_region_changed(self, region: str) -> None:
+        self.app.marker_bands.set_region(region)
+        if hasattr(self.app, "marker_profiles"):
+            self.app.marker_profiles.set_region(region)
+
+    def _on_catalog_set_toggled(self, set_id: str, checked: bool) -> None:
+        if set_id.startswith("custom:"):
+            prof_name = set_id.removeprefix("custom:")
+            if checked:
+                saved = self.app.marker_bands.custom_profiles.get(prof_name, [])
+                for b in saved:
+                    nb = copy.deepcopy(b)
+                    nb.source_id = set_id
+                    self._draft_bands.append(nb)
+                select_row = len(self._draft_bands) - 1
+            else:
+                self._draft_bands = [
+                    b for b in self._draft_bands if b.source_id != set_id
+                ]
+                select_row = min(self._selected_idx, len(self._draft_bands) - 1)
+        elif checked:
+            rf = get_rf_set(set_id)
+            if rf is not None and not any(
+                b.source_id == set_id for b in self._draft_bands
+            ):
+                self._draft_bands.append(band_from_rf_set(rf))
+            select_row = next(
+                (
+                    i
+                    for i, b in enumerate(self._draft_bands)
+                    if b.source_id == set_id
+                ),
+                len(self._draft_bands) - 1,
+            )
+        else:
+            self._draft_bands = [
+                b for b in self._draft_bands if b.source_id != set_id
+            ]
+            select_row = min(self._selected_idx, len(self._draft_bands) - 1)
+
+        self._draft_profile = "Off" if not self._draft_bands else "Custom"
+        self._sync_catalog()
+        self._refresh_band_list(select_row=select_row)
+
+    def _clear_all_bands(self) -> None:
+        self._draft_bands.clear()
+        self._draft_profile = "Off"
+        self._sync_catalog()
+        self._refresh_band_list(select_row=-1)
+
+    def _save_profile_dialog(self) -> None:
+        if not self._draft_bands:
+            return
+        name, ok = QtWidgets.QInputDialog.getText(
+            self, "Save custom band set", "Custom set name:"
+        )
+        if ok and name.strip():
+            clean = name.strip()
+            self.app.marker_bands.bands = copy.deepcopy(self._draft_bands)
+            self.app.marker_bands.save_as_profile(clean)
+            self._draft_profile = clean
+            self._sync_catalog(select_domain="custom")
+
+    def _delete_custom_profile(self, name: str) -> None:
+        self.app.marker_bands.delete_custom_profile(name)
+        sid = f"custom:{name}"
+        self._draft_bands = [b for b in self._draft_bands if b.source_id != sid]
+        self._sync_catalog(select_domain="custom")
+        self._refresh_band_list(
+            select_row=min(self._selected_idx, len(self._draft_bands) - 1)
+        )
+
+    # ------------------------------------------------------------------
+    # Active bands & inspector
+    # ------------------------------------------------------------------
     def _open_classic_marker_settings(self) -> None:
         setup_win = self.app.windows.get("setup")
         if setup_win is not None and hasattr(setup_win, "marker_window"):
             setup_win.marker_window.show()
             setup_win.marker_window.raise_()
-
-    def _rebuild_profile_buttons(self) -> None:
-        while self._profile_grid.count():
-            item = self._profile_grid.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.setParent(None)
-                w.deleteLater()
-        cols = 4
-        for idx, name in enumerate(self.app.marker_bands.profile_names()):
-            btn = QtWidgets.QPushButton(name)
-            btn.setCheckable(True)
-            btn.setChecked(name == self._draft_profile)
-            btn.setFixedHeight(26)
-            btn.clicked.connect(partial(self._pick_profile, name))
-            self._profile_grid.addWidget(btn, idx // cols, idx % cols)
-
-    def _pick_profile(self, name: str) -> None:
-        self.app.marker_bands.load_profile(name)
-        self._load_from_manager()
-
-    def _save_profile_dialog(self) -> None:
-        name, ok = QtWidgets.QInputDialog.getText(
-            self, "Save profile", "Profile name:"
-        )
-        if ok and name.strip():
-            self.app.marker_bands.bands = copy.deepcopy(self._draft_bands)
-            self.app.marker_bands.save_as_profile(name.strip())
-            self._load_from_manager()
 
     def _fit_sweep_to_bands(self) -> None:
         self._apply(close=False)
@@ -443,7 +536,7 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         self._draft_profile = mgr.active_profile
         self._chk_show_bands.setChecked(mgr.show_on_charts)
         self._chk_show_channels.setChecked(mgr.show_channel_lines)
-        self._rebuild_profile_buttons()
+        self._sync_catalog()
         self._refresh_band_list(select_row=0 if self._draft_bands else -1)
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
@@ -455,13 +548,16 @@ class MarkerBandsWindow(QtWidgets.QWidget):
         self._band_list.clear()
         for b in self._draft_bands:
             ch_txt = f"  [{len(b.channels)} ch]" if b.channels else ""
-            text = f"{b.name}  ({format_frequency_short(b.start_hz)}–{format_frequency_short(b.stop_hz)}){ch_txt}"
+            text = (
+                f"{b.name}  ({format_frequency_short(b.start_hz)}"
+                f"-{format_frequency_short(b.stop_hz)}){ch_txt}"
+            )
             item = QtWidgets.QListWidgetItem(text)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
                 Qt.CheckState.Checked if b.enabled else Qt.CheckState.Unchecked
             )
-            pix = QtGui.QPixmap(12, 12)
+            pix = QtGui.QPixmap(10, 10)
             pix.fill(QtGui.QColor(b.color))
             item.setIcon(QtGui.QIcon(pix))
             self._band_list.addItem(item)
@@ -536,7 +632,8 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             self._band_list.blockSignals(True)
             ch_txt = f"  [{len(b.channels)} ch]" if b.channels else ""
             item.setText(
-                f"{b.name}  ({format_frequency_short(b.start_hz)}–{format_frequency_short(b.stop_hz)}){ch_txt}"
+                f"{b.name}  ({format_frequency_short(b.start_hz)}"
+                f"-{format_frequency_short(b.stop_hz)}){ch_txt}"
             )
             self._band_list.blockSignals(False)
 
@@ -564,7 +661,11 @@ class MarkerBandsWindow(QtWidgets.QWidget):
             start, stop = 5_725_000_000, 5_850_000_000
         self._draft_bands.append(
             MarkerBand(
-                f"Band {len(self._draft_bands) + 1}", start, stop, color, True
+                f"Band {len(self._draft_bands) + 1}",
+                start,
+                stop,
+                color,
+                True,
             )
         )
         self._draft_profile = "Custom"
@@ -573,8 +674,9 @@ class MarkerBandsWindow(QtWidgets.QWidget):
     def _remove_band(self) -> None:
         if 0 <= self._selected_idx < len(self._draft_bands):
             del self._draft_bands[self._selected_idx]
-            self._draft_profile = "Custom"
+            self._draft_profile = "Off" if not self._draft_bands else "Custom"
             next_row = min(self._selected_idx, len(self._draft_bands) - 1)
+            self._sync_catalog()
             self._refresh_band_list(select_row=next_row)
 
     def _on_channel_table_changed(

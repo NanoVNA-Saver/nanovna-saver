@@ -13,7 +13,20 @@ from typing import Any
 from PySide6 import QtCore
 from PySide6.QtCore import Signal
 
+from .Catalog import RFSet
+
 logger = logging.getLogger(__name__)
+
+MARKER_PALETTE: tuple[str, ...] = (
+    "#ef4444",
+    "#f97316",
+    "#f59e0b",
+    "#22c55e",
+    "#14b8a6",
+    "#38bdf8",
+    "#818cf8",
+    "#e879f9",
+)
 
 
 @dataclass
@@ -21,6 +34,26 @@ class MarkerSpec:
     name: str
     freq_hz: int
     color: str = "#ef4444"
+    source_id: str = ""
+
+
+def specs_from_rf_set(rf_set: RFSet) -> list[MarkerSpec]:
+    out: list[MarkerSpec] = []
+    for i, (lbl, hz) in enumerate(rf_set.channels):
+        color = (
+            MARKER_PALETTE[i % len(MARKER_PALETTE)]
+            if len(rf_set.channels) > 1
+            else rf_set.color
+        )
+        out.append(
+            MarkerSpec(
+                name=lbl,
+                freq_hz=hz,
+                color=color,
+                source_id=rf_set.id,
+            )
+        )
+    return out
 
 
 def make_builtin_marker_profiles() -> dict[str, list[MarkerSpec]]:
@@ -82,14 +115,35 @@ class MarkerProfileManager(QtCore.QObject):
     """Stores built-in and custom standalone marker profiles in QSettings."""
 
     changed = Signal()
-    SETTINGS_KEY = "StandaloneMarkerProfilesV1"
+    SETTINGS_KEY = "StandaloneMarkerProfilesV2"
+    LEGACY_SETTINGS_KEY = "StandaloneMarkerProfilesV1"
 
     def __init__(self, settings: Any = None):
         super().__init__()
         self._settings = settings
+        self.region: str = "EU"
         self.active_profile: str = "Custom"
+        self.active_set_ids: list[str] = []
         self.custom_profiles: dict[str, list[MarkerSpec]] = {}
         self._load()
+
+    def set_region(self, region: str) -> None:
+        if region in {"EU", "US", "ALL"} and region != self.region:
+            self.region = region
+            self.save()
+
+    def set_active_sets(
+        self, set_ids: list[str], profile_name: str | None = None
+    ) -> None:
+        self.active_set_ids = list(dict.fromkeys(set_ids))
+        if profile_name is not None:
+            self.active_profile = profile_name
+        elif not self.active_set_ids:
+            self.active_profile = "Off (0 markers)"
+        else:
+            self.active_profile = "Custom"
+        self.save()
+        self.changed.emit()
 
     def builtin_names(self) -> list[str]:
         return list(make_builtin_marker_profiles().keys())
@@ -138,7 +192,9 @@ class MarkerProfileManager(QtCore.QObject):
         if self._settings is None:
             return
         payload = {
+            "region": self.region,
             "active_profile": self.active_profile,
+            "active_set_ids": self.active_set_ids,
             "custom_profiles": {
                 k: [asdict(s) for s in v]
                 for k, v in self.custom_profiles.items()
@@ -154,19 +210,28 @@ class MarkerProfileManager(QtCore.QObject):
             return
         try:
             raw = self._settings.value(self.SETTINGS_KEY, "")
+            if not raw:
+                raw = self._settings.value(self.LEGACY_SETTINGS_KEY, "")
         except Exception:
             raw = ""
         if not raw:
             return
         try:
             data = json.loads(str(raw))
+            self.region = str(data.get("region", "EU"))
+            if self.region not in {"EU", "US", "ALL"}:
+                self.region = "EU"
             self.active_profile = str(data.get("active_profile", "Custom"))
+            self.active_set_ids = [
+                str(x) for x in data.get("active_set_ids", [])
+            ]
             self.custom_profiles = {
                 k: [
                     MarkerSpec(
                         name=str(s.get("name", "Marker")),
                         freq_hz=int(s.get("freq_hz", 0)),
                         color=str(s.get("color", "#ef4444")),
+                        source_id=str(s.get("source_id", "")),
                     )
                     for s in v
                 ]

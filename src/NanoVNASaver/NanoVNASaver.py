@@ -536,8 +536,12 @@ class NanoVNASaver(QWidget):
         )
         self.marker_bands.changed.connect(self._sync_toolbar_bands)
         self._sync_toolbar_bands()
-        # Restore active marker profile (names, colors, frequencies) on startup
-        if (
+        # Restore active marker sets or legacy profile on startup
+        if self.marker_profiles.active_set_ids:
+            self.windows["markers"].restore_active_sets(
+                self.marker_profiles.active_set_ids
+            )
+        elif (
             self.marker_profiles.active_profile != "Custom"
             and self.marker_profiles.get_profile(
                 self.marker_profiles.active_profile
@@ -604,23 +608,17 @@ class NanoVNASaver(QWidget):
         sep2 = QtWidgets.QFrame()
         sep2.setFrameShape(QtWidgets.QFrame.Shape.VLine)
 
-        self.tb_band_combo = QtWidgets.QComboBox()
-        self.tb_band_combo.setMinimumWidth(120)
-        self.tb_band_combo.setMaximumWidth(175)
-        self.tb_band_combo.setToolTip("Active marker-band preset")
-        self.tb_band_combo.currentTextChanged.connect(
-            self._on_toolbar_band_changed
+        self.tb_btn_bands = QtWidgets.QPushButton("Bands: Off")
+        self.tb_btn_bands.setToolTip(
+            "Configure marker bands & RF channel sets (multi-select by domain/region)"
         )
-
-        self.tb_btn_bands = QtWidgets.QPushButton("Bands...")
-        self.tb_btn_bands.setToolTip("Configure marker bands & channel presets")
         self.tb_btn_bands.clicked.connect(
             lambda: self.display_window("marker_bands")
         )
 
-        self.tb_btn_markers = QtWidgets.QPushButton("Markers...")
+        self.tb_btn_markers = QtWidgets.QPushButton("Markers (0)...")
         self.tb_btn_markers.setToolTip(
-            "Configure standalone markers (M1..MN) & marker profiles"
+            "Configure standalone markers & RF sets (multi-select by domain/region)"
         )
         self.tb_btn_markers.clicked.connect(
             lambda: self.display_window("markers")
@@ -651,7 +649,6 @@ class NanoVNASaver(QWidget):
             self.tb_btn_stop,
             self.tb_progress,
             sep2,
-            self.tb_band_combo,
             self.tb_btn_bands,
             self.tb_btn_markers,
         ):
@@ -671,21 +668,8 @@ class NanoVNASaver(QWidget):
         self.settings.setValue("ShowLeftPanel", show)
 
     def _sync_toolbar_bands(self) -> None:
-        mgr = self.marker_bands
-        self.tb_band_combo.blockSignals(True)
-        self.tb_band_combo.clear()
-        names = mgr.profile_names()
-        if mgr.active_profile not in names:
-            names.append(mgr.active_profile)
-        self.tb_band_combo.addItems(names)
-        idx = self.tb_band_combo.findText(mgr.active_profile)
-        if idx >= 0:
-            self.tb_band_combo.setCurrentIndex(idx)
-        self.tb_band_combo.blockSignals(False)
-
-    def _on_toolbar_band_changed(self, name: str) -> None:
-        if name and name != self.marker_bands.active_profile:
-            self.marker_bands.load_profile(name)
+        summary = self.marker_bands.active_summary()
+        self.tb_btn_bands.setText(f"Bands: {summary}")
 
     def update_toolbar_range(self) -> None:
         start = self.sweep_control.get_start()
@@ -895,6 +879,8 @@ class NanoVNASaver(QWidget):
         if hasattr(self, "tb_btn_markers"):
             n = len(self.markers)
             self.tb_btn_markers.setText(f"Markers ({n})...")
+        if hasattr(self, "marker_control"):
+            self.marker_control.sync_marker_profiles()
         for c in self.subscribing_charts:
             c.update()
 

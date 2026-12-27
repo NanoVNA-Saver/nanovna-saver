@@ -1,7 +1,7 @@
 #  NanoVNASaver
 #
-#  Standalone Markers configuration window: unit-aware frequency inputs,
-#  marker profiles (built-in + custom), Min-SWR snap, and add/remove markers.
+#  Standalone Markers configuration window sharing the unified Domain -> Region
+#  -> Multi-Select RF Catalog with MarkerBandsWindow.
 #  SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt
 
 from ..Formatting import format_frequency_sweep
-from ..Marker.Profiles import MarkerSpec
+from ..Marker.Catalog import get_rf_set
+from ..Marker.Profiles import MarkerSpec, specs_from_rf_set
+from .RFCatalogPanel import CustomCatalogEntry, RFCatalogController
 from .SweepSettings import FrequencySpinWidget
 from .ui import get_window_icon
 
@@ -24,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 class StandaloneMarkersWindow(QtWidgets.QWidget):
-    """Fast, intuitive configuration dialog for standalone markers (M1..MN) and marker profiles."""
+    """Unified Domain -> Region -> Multi-Select RF Catalog dialog for Standalone Markers."""
 
     def __init__(self, app: "vna_app"):
         super().__init__()
@@ -32,9 +34,9 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         self._syncing = False
         self._row_widgets: list[dict] = []
 
-        self.setWindowTitle("Markers & marker profiles")
+        self.setWindowTitle("Standalone markers & sets")
         self.setWindowIcon(get_window_icon())
-        self.resize(780, 580)
+        self.resize(960, 620)
 
         QtGui.QShortcut(QtCore.Qt.Key.Key_Escape, self, self.hide)
 
@@ -42,48 +44,50 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         root.setContentsMargins(14, 12, 14, 12)
         root.setSpacing(10)
 
-        # ---- Top: Profiles ----
-        prof_box = QtWidgets.QGroupBox("Marker profiles (one-click apply)")
-        prof_v = QtWidgets.QVBoxLayout(prof_box)
-        prof_v.setSpacing(6)
+        # ---- Shared RF Catalog top bar + left multi-select pane ----
+        self._catalog = RFCatalogController(
+            unit_suffix="mk",
+            region=self.app.marker_profiles.region,
+            parent=self,
+        )
+        self._catalog.setToggled.connect(self._on_catalog_set_toggled)
+        self._catalog.regionChanged.connect(self._on_region_changed)
+        self._catalog.clearAllRequested.connect(self._clear_all_markers)
+        self._catalog.saveCustomRequested.connect(self._save_profile)
+        self._catalog.deleteCustomRequested.connect(self._delete_custom_profile)
+        root.addWidget(self._catalog.top_widget)
 
-        self._prof_grid = QtWidgets.QGridLayout()
-        self._prof_grid.setSpacing(6)
-        prof_v.addLayout(self._prof_grid)
+        # ---- Middle 2-pane split ----
+        split = QtWidgets.QHBoxLayout()
+        split.setSpacing(10)
+        split.addWidget(self._catalog.left_box, 5)
 
-        prof_actions = QtWidgets.QHBoxLayout()
-        prof_actions.setSpacing(6)
+        # Right pane: Active standalone markers list
+        m_box = QtWidgets.QGroupBox("Active standalone markers")
+        m_v = QtWidgets.QVBoxLayout(m_box)
+        m_v.setContentsMargins(8, 8, 8, 8)
+        m_v.setSpacing(6)
 
-        btn_save = QtWidgets.QPushButton("Save current as profile...")
-        btn_save.clicked.connect(self._save_profile)
-        self._btn_del_prof = QtWidgets.QPushButton("Delete profile")
-        self._btn_del_prof.clicked.connect(self._delete_active_profile)
-
+        act_row = QtWidgets.QHBoxLayout()
+        act_row.setSpacing(6)
         btn_min = QtWidgets.QPushButton("M1 → Min SWR")
         btn_min.setToolTip("Snap Marker 1 to the lowest SWR in current sweep")
         btn_min.clicked.connect(partial(self._snap_marker_to_min_swr, 0))
-
         btn_spread = QtWidgets.QPushButton("Spread across sweep")
-        btn_spread.setToolTip("Evenly distribute markers across Start – Stop")
+        btn_spread.setToolTip("Evenly distribute markers across Start - Stop")
         btn_spread.clicked.connect(self._spread_markers)
-
-        prof_actions.addWidget(btn_save)
-        prof_actions.addWidget(self._btn_del_prof)
-        prof_actions.addStretch(1)
-        prof_actions.addWidget(btn_min)
-        prof_actions.addWidget(btn_spread)
-        prof_v.addLayout(prof_actions)
-        root.addWidget(prof_box)
-
-        # ---- Middle: Standalone Markers list ----
-        m_box = QtWidgets.QGroupBox("Standalone markers")
-        m_v = QtWidgets.QVBoxLayout(m_box)
-        m_v.setSpacing(6)
+        btn_add = QtWidgets.QPushButton("+ Add marker")
+        btn_add.clicked.connect(self._add_marker)
+        act_row.addWidget(btn_min)
+        act_row.addWidget(btn_spread)
+        act_row.addStretch(1)
+        act_row.addWidget(btn_add)
+        m_v.addLayout(act_row)
 
         self._rows_container = QtWidgets.QWidget()
         self._rows_layout = QtWidgets.QVBoxLayout(self._rows_container)
         self._rows_layout.setContentsMargins(2, 2, 2, 2)
-        self._rows_layout.setSpacing(6)
+        self._rows_layout.setSpacing(5)
 
         scroll = QtWidgets.QScrollArea()
         scroll.setWidgetResizable(True)
@@ -91,41 +95,28 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         scroll.setWidget(self._rows_container)
         m_v.addWidget(scroll, 1)
 
-        m_btns = QtWidgets.QHBoxLayout()
-        btn_add = QtWidgets.QPushButton("+ Add marker")
-        btn_add.clicked.connect(self._add_marker)
-        self._btn_clear = QtWidgets.QPushButton("Clear all (0)")
-        self._btn_clear.clicked.connect(self._clear_all_markers)
-        m_btns.addWidget(btn_add)
-        m_btns.addWidget(self._btn_clear)
-        m_btns.addStretch(1)
-        m_v.addLayout(m_btns)
-        root.addWidget(m_box, 1)
-
-        # ---- Bottom options ----
-        opt_box = QtWidgets.QGroupBox("Options")
-        opt_h = QtWidgets.QHBoxLayout(opt_box)
+        opt_h = QtWidgets.QHBoxLayout()
         opt_h.setSpacing(12)
-
-        self._chk_delta = QtWidgets.QCheckBox("Enable Delta Marker")
+        self._chk_delta = QtWidgets.QCheckBox("Delta Marker")
         self._chk_delta.toggled.connect(self._on_delta_toggled)
         self._chk_ref = QtWidgets.QCheckBox("Delta vs Reference")
         self._chk_ref.toggled.connect(self._on_ref_toggled)
         self._chk_lock = QtWidgets.QCheckBox("Lock mouse drag")
         self._chk_lock.toggled.connect(self._on_lock_toggled)
-
-        btn_fields = QtWidgets.QPushButton("Displayed fields ...")
-        btn_fields.clicked.connect(self._open_fields_settings)
-
         opt_h.addWidget(self._chk_delta)
         opt_h.addWidget(self._chk_ref)
         opt_h.addWidget(self._chk_lock)
         opt_h.addStretch(1)
-        opt_h.addWidget(btn_fields)
-        root.addWidget(opt_box)
+        m_v.addLayout(opt_h)
+
+        split.addWidget(m_box, 7)
+        root.addLayout(split, 1)
 
         # ---- Footer ----
         footer = QtWidgets.QHBoxLayout()
+        btn_fields = QtWidgets.QPushButton("Displayed fields ...")
+        btn_fields.clicked.connect(self._open_fields_settings)
+        footer.addWidget(btn_fields)
         footer.addStretch(1)
         btn_close = QtWidgets.QPushButton("Close")
         btn_close.setDefault(True)
@@ -134,29 +125,114 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         footer.addWidget(btn_close)
         root.addLayout(footer)
 
-        self.app.marker_profiles.changed.connect(self._rebuild_profile_buttons)
+        self.app.marker_profiles.changed.connect(self._sync_catalog)
 
     # ------------------------------------------------------------------
-    # Profiles
+    # Catalog & Profiles
     # ------------------------------------------------------------------
-    def _rebuild_profile_buttons(self) -> None:
-        while self._prof_grid.count():
-            item = self._prof_grid.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+    def _custom_catalog_entries(self) -> list[CustomCatalogEntry]:
+        out: list[CustomCatalogEntry] = []
+        for name, specs in self.app.marker_profiles.custom_profiles.items():
+            color = specs[0].color if specs else "#22c55e"
+            out.append(
+                CustomCatalogEntry(
+                    id=f"custom:{name}",
+                    name=name,
+                    subtitle="Custom set",
+                    color=color,
+                    count=len(specs),
+                )
+            )
+        return out
 
-        mgr = self.app.marker_profiles
-        names = mgr.profile_names()
-        cols = 3
-        for i, name in enumerate(names):
-            btn = QtWidgets.QPushButton(name)
-            btn.setCheckable(True)
-            btn.setChecked(name == mgr.active_profile)
-            btn.setFixedHeight(28)
-            btn.clicked.connect(partial(self.apply_profile, name))
-            self._prof_grid.addWidget(btn, i // cols, i % cols)
+    def _active_set_ids(self) -> set[str]:
+        return {
+            getattr(m, "source_id", "")
+            for m in self.app.markers
+            if getattr(m, "source_id", "")
+        }
 
-        self._btn_del_prof.setEnabled(mgr.is_custom(mgr.active_profile))
+    def _sync_catalog(self, select_domain: str | None = None) -> None:
+        self._catalog.set_state(
+            checked_ids=self._active_set_ids(),
+            custom_entries=self._custom_catalog_entries(),
+            region=self.app.marker_profiles.region,
+            select_domain=select_domain,
+        )
+
+    def _on_region_changed(self, region: str) -> None:
+        self.app.marker_profiles.set_region(region)
+        if hasattr(self.app, "marker_bands"):
+            self.app.marker_bands.set_region(region)
+
+    def _append_specs(self, specs: list[MarkerSpec], source_id: str) -> None:
+        setup = self.app.windows.get("setup")
+        if setup is None:
+            return
+        for spec in specs:
+            setup.addMarker()
+            m = self.app.markers[-1]
+            m.source_id = source_id
+            m.name = spec.name
+            m.group_box.setTitle(spec.name)
+            m.setColor(QtGui.QColor(spec.color))
+            m.setFrequency(format_frequency_sweep(spec.freq_hz))
+            self.app.markerUpdated(m)
+
+    def _remove_by_source(self, source_id: str) -> None:
+        setup = self.app.windows.get("setup")
+        if setup is None:
+            return
+        for i in range(len(self.app.markers) - 1, -1, -1):
+            if getattr(self.app.markers[i], "source_id", "") == source_id:
+                setup.removeMarkerAt(i)
+
+    def _on_catalog_set_toggled(self, set_id: str, checked: bool) -> None:
+        if checked:
+            if set_id.startswith("custom:"):
+                prof_name = set_id.removeprefix("custom:")
+                specs = self.app.marker_profiles.custom_profiles.get(
+                    prof_name, []
+                )
+                if specs:
+                    self._remove_by_source(set_id)
+                    self._append_specs(specs, set_id)
+            else:
+                rf = get_rf_set(set_id)
+                if rf is not None:
+                    self._remove_by_source(set_id)
+                    self._append_specs(specs_from_rf_set(rf), set_id)
+        else:
+            self._remove_by_source(set_id)
+
+        self.app.marker_profiles.set_active_sets(list(self._active_set_ids()))
+        self._sync_catalog()
+        self._rebuild_rows()
+        if hasattr(self.app, "sync_marker_panel_visibility"):
+            self.app.sync_marker_panel_visibility()
+
+    def restore_active_sets(self, set_ids: list[str]) -> None:
+        setup = self.app.windows.get("setup")
+        if setup is None:
+            return
+        while self.app.markers:
+            setup.removeMarker()
+        for sid in set_ids:
+            if sid.startswith("custom:"):
+                prof_name = sid.removeprefix("custom:")
+                specs = self.app.marker_profiles.custom_profiles.get(
+                    prof_name, []
+                )
+                if specs:
+                    self._append_specs(specs, sid)
+            else:
+                rf = get_rf_set(sid)
+                if rf is not None:
+                    self._append_specs(specs_from_rf_set(rf), sid)
+        self._sync_catalog()
+        self._rebuild_rows()
+        if hasattr(self.app, "sync_marker_panel_visibility"):
+            self.app.sync_marker_panel_visibility()
 
     def apply_profile(self, name: str) -> None:
         mgr = self.app.marker_profiles
@@ -174,38 +250,45 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             if i >= len(self.app.markers):
                 break
             m = self.app.markers[i]
+            m.source_id = spec.source_id
             m.name = spec.name
             m.group_box.setTitle(spec.name)
             m.setColor(QtGui.QColor(spec.color))
             m.setFrequency(format_frequency_sweep(spec.freq_hz))
+            self.app.markerUpdated(m)
 
         mgr.set_active(name)
+        self._sync_catalog()
         self._rebuild_rows()
         if hasattr(self.app, "sync_marker_panel_visibility"):
             self.app.sync_marker_panel_visibility()
 
     def _save_profile(self) -> None:
+        if not self.app.markers:
+            return
         name, ok = QtWidgets.QInputDialog.getText(
-            self, "Save marker profile", "Profile name:"
+            self, "Save custom marker set", "Custom set name:"
         )
         if not (ok and name.strip()):
             return
+        clean = name.strip()
         specs = [
             MarkerSpec(
                 name=m.name,
                 freq_hz=max(0, m.freq),
                 color=m.color.name(),
+                source_id=f"custom:{clean}",
             )
             for m in self.app.markers
         ]
-        self.app.marker_profiles.save_profile(name.strip(), specs)
-        self._rebuild_profile_buttons()
+        self.app.marker_profiles.save_profile(clean, specs)
+        self._sync_catalog(select_domain="custom")
 
-    def _delete_active_profile(self) -> None:
-        mgr = self.app.marker_profiles
-        if mgr.is_custom(mgr.active_profile):
-            mgr.delete_profile(mgr.active_profile)
-            self._rebuild_profile_buttons()
+    def _delete_custom_profile(self, name: str) -> None:
+        self.app.marker_profiles.delete_profile(name)
+        self._remove_by_source(f"custom:{name}")
+        self._sync_catalog(select_domain="custom")
+        self._rebuild_rows()
 
     # ------------------------------------------------------------------
     # Marker rows
@@ -213,8 +296,10 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
     def _rebuild_rows(self) -> None:
         while self._rows_layout.count():
             item = self._rows_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
         self._row_widgets.clear()
 
         self._active_radio_group = QtWidgets.QButtonGroup(self)
@@ -223,10 +308,11 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         self._syncing = True
         if not self.app.markers:
             empty = QtWidgets.QLabel(
-                "No standalone markers active. Click '+ Add marker' or pick a profile above."
+                "0 standalone markers active.\n"
+                "Check one or more sets on the left or click '+ Add marker'."
             )
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet("opacity: 0.7; padding: 24px;")
+            empty.setStyleSheet("opacity: 0.7; padding: 28px;")
             self._rows_layout.addWidget(empty)
 
         for i, m in enumerate(self.app.markers):
@@ -242,7 +328,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             self._active_radio_group.addButton(radio)
 
             color_btn = QtWidgets.QPushButton()
-            color_btn.setFixedSize(24, 24)
+            color_btn.setFixedSize(22, 22)
             color_btn.setStyleSheet(
                 f"background: {m.color.name()}; border-radius: 4px; border: 1px solid #666;"
             )
@@ -250,7 +336,7 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             color_btn.clicked.connect(partial(self._pick_color, i))
 
             name_ed = QtWidgets.QLineEdit(m.name)
-            name_ed.setFixedWidth(105)
+            name_ed.setFixedWidth(88)
             name_ed.setPlaceholderText(f"Marker {i + 1}")
             name_ed.editingFinished.connect(
                 partial(self._on_name_edited, i, name_ed)
@@ -265,21 +351,21 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             freq_spin.valueChanged.connect(partial(self._on_freq_changed, i))
 
             btn_min = QtWidgets.QPushButton("↓ Min")
-            btn_min.setFixedWidth(52)
+            btn_min.setFixedWidth(48)
             btn_min.setToolTip(
                 "Snap this marker to minimum SWR in current sweep"
             )
             btn_min.clicked.connect(partial(self._snap_marker_to_min_swr, i))
 
             readout = QtWidgets.QLabel(self._format_marker_readout(m))
-            readout.setFixedWidth(125)
+            readout.setFixedWidth(110)
             readout.setAlignment(
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             readout.setStyleSheet("opacity: 0.85;")
 
             btn_del = QtWidgets.QPushButton("✕")
-            btn_del.setFixedSize(24, 24)
+            btn_del.setFixedSize(22, 22)
             btn_del.setToolTip(f"Remove {m.name}")
             btn_del.clicked.connect(partial(self._remove_marker_at, i))
 
@@ -302,7 +388,6 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
             )
 
         self._rows_layout.addStretch(1)
-        self._btn_clear.setEnabled(len(self.app.markers) > 0)
         self._chk_delta.setEnabled(len(self.app.markers) >= 2)
         self._syncing = False
 
@@ -392,8 +477,8 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         setup = self.app.windows.get("setup")
         if setup is not None:
             setup.addMarker()
-            # Initialize newly added marker inside current sweep range
             m = self.app.markers[-1]
+            m.source_id = ""
             start = self.app.sweep_control.get_start()
             stop = self.app.sweep_control.get_end()
             if start > 0 and stop > start:
@@ -405,9 +490,10 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
         setup = self.app.windows.get("setup")
         if setup is not None:
             setup.removeMarkerAt(idx)
-            self.app.marker_profiles.set_active(
-                "Off (0 markers)" if not self.app.markers else "Custom"
+            self.app.marker_profiles.set_active_sets(
+                list(self._active_set_ids())
             )
+            self._sync_catalog()
             self._rebuild_rows()
 
     def _clear_all_markers(self) -> None:
@@ -450,5 +536,5 @@ class StandaloneMarkersWindow(QtWidgets.QWidget):
                 self.app.marker_control.lock_radiobutton.isChecked()
             )
         self._syncing = False
-        self._rebuild_profile_buttons()
+        self._sync_catalog()
         self._rebuild_rows()

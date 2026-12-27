@@ -42,35 +42,28 @@ class MarkerControl(Control):
 
         self.lock_radiobutton = QtWidgets.QRadioButton("Locked")
 
-        # Standalone marker profiles + config button
-        self.marker_profile_combo = QtWidgets.QComboBox()
-        self.marker_profile_combo.setFixedHeight(24)
-        self.marker_profile_combo.currentTextChanged.connect(
-            self._on_marker_profile_changed
-        )
-        self.layout.addRow("Markers", self.marker_profile_combo)
+        # Quick summary & config buttons for Bands and Standalone Markers
+        self.band_summary_label = QtWidgets.QLabel("Off")
+        self.band_summary_label.setWordWrap(True)
+        self.layout.addRow("Bands:", self.band_summary_label)
 
-        btn_markers_cfg = QtWidgets.QPushButton("Markers config ...")
-        btn_markers_cfg.setFixedHeight(24)
-        btn_markers_cfg.clicked.connect(
-            lambda: self.app.display_window("markers")
-        )
-        self.layout.addRow(btn_markers_cfg)
-
-        # Quick marker-band profile selector + configuration button
-        self.band_profile_combo = QtWidgets.QComboBox()
-        self.band_profile_combo.setFixedHeight(24)
-        self.band_profile_combo.currentTextChanged.connect(
-            self._on_band_profile_changed
-        )
-        self.layout.addRow("Bands", self.band_profile_combo)
-
-        btn_marker_bands = QtWidgets.QPushButton("Marker bands && config ...")
+        btn_marker_bands = QtWidgets.QPushButton("Configure bands ...")
         btn_marker_bands.setFixedHeight(24)
         btn_marker_bands.clicked.connect(
             lambda: self.app.display_window("marker_bands")
         )
         self.layout.addRow(btn_marker_bands)
+
+        self.marker_summary_label = QtWidgets.QLabel("0 active")
+        self.marker_summary_label.setWordWrap(True)
+        self.layout.addRow("Markers:", self.marker_summary_label)
+
+        btn_markers_cfg = QtWidgets.QPushButton("Configure markers ...")
+        btn_markers_cfg.setFixedHeight(24)
+        btn_markers_cfg.clicked.connect(
+            lambda: self.app.display_window("markers")
+        )
+        self.layout.addRow(btn_markers_cfg)
 
         self.app.marker_profiles.changed.connect(self.sync_marker_profiles)
         self.sync_marker_profiles()
@@ -78,38 +71,13 @@ class MarkerControl(Control):
         self.sync_band_profiles()
 
     def sync_marker_profiles(self):
-        mgr = self.app.marker_profiles
-        self.marker_profile_combo.blockSignals(True)
-        self.marker_profile_combo.clear()
-        names = ["Custom", *mgr.profile_names()]
-        if mgr.active_profile not in names:
-            names.append(mgr.active_profile)
-        self.marker_profile_combo.addItems(names)
-        idx = self.marker_profile_combo.findText(mgr.active_profile)
-        if idx >= 0:
-            self.marker_profile_combo.setCurrentIndex(idx)
-        self.marker_profile_combo.blockSignals(False)
-
-    def _on_marker_profile_changed(self, name: str):
-        if name and name != "Custom" and "markers" in self.app.windows:
-            self.app.windows["markers"].apply_profile(name)
+        cnt = len(self.app.markers)
+        self.marker_summary_label.setText(
+            "Off (0)" if cnt == 0 else f"{cnt} active"
+        )
 
     def sync_band_profiles(self):
-        mgr = self.app.marker_bands
-        self.band_profile_combo.blockSignals(True)
-        self.band_profile_combo.clear()
-        names = mgr.profile_names()
-        if mgr.active_profile not in names:
-            names.append(mgr.active_profile)
-        self.band_profile_combo.addItems(names)
-        idx = self.band_profile_combo.findText(mgr.active_profile)
-        if idx >= 0:
-            self.band_profile_combo.setCurrentIndex(idx)
-        self.band_profile_combo.blockSignals(False)
-
-    def _on_band_profile_changed(self, name: str):
-        if name and name != self.app.marker_bands.active_profile:
-            self.app.marker_bands.load_profile(name)
+        self.band_summary_label.setText(self.app.marker_bands.active_summary())
 
     def toggle_frame(self):
         app_config = get_app_config()
