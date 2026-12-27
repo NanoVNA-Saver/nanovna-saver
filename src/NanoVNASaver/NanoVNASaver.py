@@ -668,8 +668,9 @@ class NanoVNASaver(QWidget):
         self.settings.setValue("ShowLeftPanel", show)
 
     def _sync_toolbar_bands(self) -> None:
-        summary = self.marker_bands.active_summary()
-        self.tb_btn_bands.setText(f"Bands: {summary}")
+        mgr = self.marker_bands
+        self.tb_btn_bands.setText(f"Bands: {mgr.active_short_summary()}")
+        self.tb_btn_bands.setToolTip(mgr.active_tooltip())
 
     def update_toolbar_range(self) -> None:
         start = self.sweep_control.get_start()

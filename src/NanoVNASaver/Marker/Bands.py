@@ -339,6 +339,27 @@ class MarkerBandManager(QtCore.QObject):
                 return combined
         return f"{len(enabled)} bands active"
 
+    def active_short_summary(self) -> str:
+        enabled = [b for b in self.bands if b.enabled]
+        if not enabled:
+            return "Off"
+        if len(enabled) == 1:
+            name = enabled[0].name
+            return name if len(name) <= 18 else f"{name[:17]}…"
+        words0 = enabled[0].name.split()
+        prefix = " ".join(words0[:2])
+        if prefix and all(b.name.startswith(prefix) for b in enabled):
+            return f"{prefix} ({len(enabled)})"
+        return f"{len(enabled)} bands"
+
+    def active_tooltip(self) -> str:
+        enabled = [b for b in self.bands if b.enabled]
+        if not enabled:
+            return "No active bands (click to configure)"
+        return "\n".join(
+            f"• {b.name} ({len(b.channels)} ch)" for b in enabled
+        )
+
     def set_region(self, region: str) -> None:
         if region in {"EU", "US", "ALL"} and region != self.region:
             self.region = region

@@ -42,28 +42,20 @@ class MarkerControl(Control):
 
         self.lock_radiobutton = QtWidgets.QRadioButton("Locked")
 
-        # Quick summary & config buttons for Bands and Standalone Markers
-        self.band_summary_label = QtWidgets.QLabel("Off")
-        self.band_summary_label.setWordWrap(True)
-        self.layout.addRow("Bands:", self.band_summary_label)
-
-        btn_marker_bands = QtWidgets.QPushButton("Configure bands ...")
-        btn_marker_bands.setFixedHeight(24)
-        btn_marker_bands.clicked.connect(
+        # Compact buttons with inline live summary (no clipped multi-line labels)
+        self.btn_marker_bands = QtWidgets.QPushButton("Bands: Off")
+        self.btn_marker_bands.setFixedHeight(26)
+        self.btn_marker_bands.clicked.connect(
             lambda: self.app.display_window("marker_bands")
         )
-        self.layout.addRow(btn_marker_bands)
+        self.layout.addRow(self.btn_marker_bands)
 
-        self.marker_summary_label = QtWidgets.QLabel("0 active")
-        self.marker_summary_label.setWordWrap(True)
-        self.layout.addRow("Markers:", self.marker_summary_label)
-
-        btn_markers_cfg = QtWidgets.QPushButton("Configure markers ...")
-        btn_markers_cfg.setFixedHeight(24)
-        btn_markers_cfg.clicked.connect(
+        self.btn_markers_cfg = QtWidgets.QPushButton("Markers: Off (0)")
+        self.btn_markers_cfg.setFixedHeight(26)
+        self.btn_markers_cfg.clicked.connect(
             lambda: self.app.display_window("markers")
         )
-        self.layout.addRow(btn_markers_cfg)
+        self.layout.addRow(self.btn_markers_cfg)
 
         self.app.marker_profiles.changed.connect(self.sync_marker_profiles)
         self.sync_marker_profiles()
@@ -72,12 +64,13 @@ class MarkerControl(Control):
 
     def sync_marker_profiles(self):
         cnt = len(self.app.markers)
-        self.marker_summary_label.setText(
-            "Off (0)" if cnt == 0 else f"{cnt} active"
-        )
+        txt = "Markers: Off (0)" if cnt == 0 else f"Markers: {cnt} active..."
+        self.btn_markers_cfg.setText(txt)
 
     def sync_band_profiles(self):
-        self.band_summary_label.setText(self.app.marker_bands.active_summary())
+        mgr = self.app.marker_bands
+        self.btn_marker_bands.setText(f"Bands: {mgr.active_short_summary()}...")
+        self.btn_marker_bands.setToolTip(mgr.active_tooltip())
 
     def toggle_frame(self):
         app_config = get_app_config()
