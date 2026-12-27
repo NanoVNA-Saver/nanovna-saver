@@ -118,6 +118,7 @@ class ChartMarker(QtWidgets.QWidget):
 
 class Chart(QtWidgets.QWidget):
     bands: ClassVar[Any] = None
+    marker_bands: ClassVar[Any] = None
     popout_requested: ClassVar[Signal] = Signal(object)
     color: ClassVar[ChartColors] = ChartColors()
 
@@ -172,6 +173,9 @@ class Chart(QtWidgets.QWidget):
 
     def setBands(self, bands) -> None:
         Chart.bands = bands
+
+    def setMarkerBands(self, marker_bands) -> None:
+        Chart.marker_bands = marker_bands
 
     def setLineThickness(self, thickness) -> None:
         self.dim.line = thickness

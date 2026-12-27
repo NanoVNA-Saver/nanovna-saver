@@ -151,18 +151,21 @@ def format_y_axis(val: ValueType, unit: str = "") -> str:
     return str(SITools.Value(val, unit, FMT_SHORT))
 
 
-def parse_frequency(freq: str) -> int:
+def parse_frequency(freq: str | int | float) -> int:
     try:
+        if isinstance(freq, str):
+            freq = freq.strip().replace(",", ".")
         return int(SITools.Value(freq, "Hz", FMT_PARSE))
     except (ValueError, IndexError):
         return -1
 
 
 def parse_value(
-    val: str, unit: str = "", fmt: SITools.Format = FMT_PARSE_VALUE
+    val: str | int | float, unit: str = "", fmt: SITools.Format = FMT_PARSE_VALUE
 ) -> float:
     try:
-        val.replace(",", ".")
+        if isinstance(val, str):
+            val = val.strip().replace(",", ".")
         return float(SITools.Value(val, unit, fmt))
     except (ValueError, IndexError):
         return 0.0

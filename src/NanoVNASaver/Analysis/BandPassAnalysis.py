@@ -53,9 +53,10 @@ class BandPassAnalysis(Analysis):
 
         layout = self.layout
         layout.addRow(self.label["titel"])
+        m1_name = self.app.markers[0].name if self.app.markers else "Marker 1"
         layout.addRow(
             QtW.QLabel(
-                f"Please place {self.app.markers[0].name}"
+                f"Please place {m1_name}"
                 f" in the filter passband."
             )
         )
@@ -142,9 +143,12 @@ class BandPassAnalysis(Analysis):
         for label in ("octave_l", "decade_l", "octave_r", "decade_r"):
             self.label[label].setText(f"{result[label]:.3f}dB/{label[:-2]}")
 
-        self.app.markers[0].setFrequency(f"{result['freq_center']}")
-        self.app.markers[1].setFrequency(f"{cutoff_freq['3.0dB_l']}")
-        self.app.markers[2].setFrequency(f"{cutoff_freq['3.0dB_r']}")
+        if len(self.app.markers) >= 1:
+            self.app.markers[0].setFrequency(f"{result['freq_center']}")
+        if len(self.app.markers) >= 2:
+            self.app.markers[1].setFrequency(f"{cutoff_freq['3.0dB_l']}")
+        if len(self.app.markers) >= 3:
+            self.app.markers[2].setFrequency(f"{cutoff_freq['3.0dB_r']}")
 
         if (
             cutoff_gain["3.0dB_l"] < MIN_CUTOFF_DAMPING
@@ -198,6 +202,9 @@ class BandPassAnalysis(Analysis):
             )
 
     def find_center(self, gains: list[float]) -> int:
+        if not self.app.markers:
+            self.set_result("Please add Marker 1 and place it in the passband.")
+            return -1
         marker = self.app.markers[0]
         if marker.location <= 0 or marker.location >= len(gains) - 1:
             logger.debug(

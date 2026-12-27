@@ -31,13 +31,13 @@ class SquareChart(Chart):
     def __init__(self, name=""):
         super().__init__(name)
         sizepolicy = QtWidgets.QSizePolicy(
-            QtWidgets.QSizePolicy.Policy.Fixed,
+            QtWidgets.QSizePolicy.Policy.MinimumExpanding,
             QtWidgets.QSizePolicy.Policy.MinimumExpanding,
         )
         self.setSizePolicy(sizepolicy)
         self.dim.width = 250
         self.dim.height = 250
-        self.setMinimumSize(self.dim.width + 40, self.dim.height + 40)
+        self.setMinimumSize(220, 220)
 
         pal = QtGui.QPalette()
         pal.setColor(QtGui.QPalette.ColorRole.Window, Chart.color.background)
@@ -102,13 +102,8 @@ class SquareChart(Chart):
                 self.drawMarker(x, y, qp, m.color, self.markers.index(m) + 1)
 
     def resizeEvent(self, a0: QtGui.QResizeEvent) -> None:
-        if not self.flag.is_popout:
-            self.setFixedWidth(a0.size().height())
-            self.dim.width = a0.size().height() - 40
-            self.dim.height = a0.size().height() - 40
-        else:
-            min_dimension = min(a0.size().height(), a0.size().width())
-            self.dim.width = self.dim.height = min_dimension - 40
+        min_dimension = max(80, min(a0.size().height(), a0.size().width()))
+        self.dim.width = self.dim.height = min_dimension - 40
         self.update()
 
     def mouseMoveEvent(self, a0: QtGui.QMouseEvent):
